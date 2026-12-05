@@ -298,14 +298,14 @@ export const PatientDetailModal = () => {
                       style={{ 
                         display: 'inline-flex', 
                         alignItems: 'center', 
-                        gap: '3px', 
-                        background: '#f8fafc', 
-                        padding: '2px 6px', 
+                        gap: '4px', 
+                        background: '#F8FAFC', 
+                        padding: '2px 7px', 
                         borderRadius: '6px', 
                         border: '1px solid var(--line)' 
                       }}
                     >
-                      <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--sub)', marginRight: '2px' }}>Via aerea:</span>
+                      <span style={{ fontSize: '11px', fontWeight: 600, color: 'var(--muted)', marginRight: '2px' }}>Via aerea:</span>
                       <button
                         type="button"
                         onClick={() => updatePatient(currentPatient.id, { airway: currentPatient.airway === 'IOT' ? null : 'IOT' })}
@@ -314,9 +314,9 @@ export const PatientDetailModal = () => {
                           borderRadius: '4px',
                           fontSize: '11px',
                           fontWeight: currentPatient.airway === 'IOT' ? 700 : 500,
-                          border: currentPatient.airway === 'IOT' ? '1.5px solid #2563eb' : '1px solid var(--line)',
-                          background: currentPatient.airway === 'IOT' ? '#eff6ff' : '#ffffff',
-                          color: currentPatient.airway === 'IOT' ? '#1d4ed8' : 'var(--text-main)',
+                          border: currentPatient.airway === 'IOT' ? '1.5px solid #0284C7' : '1px solid var(--line-strong)',
+                          background: currentPatient.airway === 'IOT' ? '#E0F2FE' : '#FFFFFF',
+                          color: currentPatient.airway === 'IOT' ? '#0369A1' : 'var(--ink)',
                           cursor: 'pointer',
                           transition: 'all 0.15s ease'
                         }}
@@ -332,9 +332,9 @@ export const PatientDetailModal = () => {
                           borderRadius: '4px',
                           fontSize: '11px',
                           fontWeight: currentPatient.airway === 'TRK' ? 700 : 500,
-                          border: currentPatient.airway === 'TRK' ? '1.5px solid #16a34a' : '1px solid var(--line)',
-                          background: currentPatient.airway === 'TRK' ? '#f0fdf4' : '#ffffff',
-                          color: currentPatient.airway === 'TRK' ? '#15803d' : 'var(--text-main)',
+                          border: currentPatient.airway === 'TRK' ? '1.5px solid #0F766E' : '1px solid var(--line-strong)',
+                          background: currentPatient.airway === 'TRK' ? '#CCFBF1' : '#FFFFFF',
+                          color: currentPatient.airway === 'TRK' ? '#0F766E' : 'var(--ink)',
                           cursor: 'pointer',
                           transition: 'all 0.15s ease'
                         }}
@@ -814,7 +814,7 @@ export const PatientDetailModal = () => {
                 <div className="p-abx-header">
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                     <Pill size={16} color="#0F766E" />
-                    <span style={{ fontWeight: 700, fontSize: '13.5px', color: '#0F172A' }}>Terapia Antibiotica</span>
+                    <span style={{ fontWeight: 700, fontSize: '13.5px', color: 'var(--ink)' }}>Terapia Antibiotica</span>
                     <span className="abx-badge-count active">
                       {activeAbx.length} in corso
                     </span>

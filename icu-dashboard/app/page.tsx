@@ -64,11 +64,9 @@ const Header = () => {
 
   return (
     <header className="top">
-      <div>
-        <h1>MicroBoard</h1>
-        {/* Didascalia nascosta su richiesta:
-        <p>Terapia intensiva. Prototipo con pazienti e referti: le regole di classificazione sono esempi da validare con il microbiologo o l'infettivologo prima di qualsiasi uso reale.</p>
-        */}
+      <div className="brand-block">
+        <span className="brand-eyebrow">TERAPIA INTENSIVA · RADAR INFETTIVOLOGICO</span>
+        <h1>Micro<span className="brand-grad">Board</span></h1>
       </div>
       {/* Barra strumenti nascosta su richiesta (sync, operatore, nuovo esame, esporta/importa, demo, esci)
       <div className="tools">

@@ -425,7 +425,7 @@ export const WardMap = () => {
               <line key={i} x1={l.x1} y1={l.y1} x2={l.x2} y2={l.y2} />
             ))}
           </g>
-          <g fill="none" stroke="#0F172A" strokeLinecap="square" strokeLinejoin="miter" pointerEvents="none">
+          <g fill="none" stroke="#334155" strokeLinecap="square" strokeLinejoin="miter" pointerEvents="none">
             {layout.structure.rects.map((r, i) => (
               <rect key={i} x={r.x} y={r.y} width={r.w} height={r.h} strokeWidth={2.4} />
             ))}
