@@ -2609,3 +2609,23 @@ th {
   .rad-exam, .rad-concl { grid-column: 1 / -1; }
   .rad-body { padding-left: 12px; }
 }
+
+/* ===== Scheda paziente: finestra più estesa, senza elenco letti ===== */
+.patient-modal-dialog { width: 99vw; height: 97vh; max-width: none; max-height: none; grid-template-columns: 1fr; }
+.patient-modal-dialog .bed-quick-nav { display: none; }
+
+/* ===== Terapia antibiotica compatta: 1 riga per farmaco ===== */
+.abx-cards-grid { gap: 3px; }
+.abx-card { padding: 3px 8px; gap: 8px; }
+.abx-card-main { flex-direction: row; align-items: center; gap: 10px; white-space: nowrap; overflow: hidden; }
+.abx-card-title { flex-wrap: nowrap; gap: 6px; flex-shrink: 0; }
+.abx-drug-name { font-size: 13px; }
+.abx-dosage { font-size: 12px; }
+.abx-route-pill { font-size: 10.5px; padding: 0 4px; }
+.abx-meta-line { flex-wrap: nowrap; font-size: 11.5px; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.abx-note-text, .abx-stop-reason-line { margin: 0; padding: 0 5px; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.abx-card-actions button { padding-top: 1px; padding-bottom: 1px; }
+@media (max-width: 768px) {
+  .abx-card { flex-direction: row; align-items: center; }
+  .abx-card-actions { width: auto; }
+}

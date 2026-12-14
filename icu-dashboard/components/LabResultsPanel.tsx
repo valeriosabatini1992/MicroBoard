@@ -23,7 +23,8 @@ export const Sparkline = ({ prm, pts, w = 120, h = 30, big = false }: { prm: Lab
   const pad = (max - min) * 0.1 || 1;
   const lo = min - pad, hi = max + pad;
   const padX = big ? 30 : 4, padB = big ? 18 : 3, padT = big ? 8 : 3;
-  const x = (i: number) => padX + (pts.length === 1 ? (w - 2 * padX) / 2 : (i * (w - padX - 6)) / (pts.length - 1));
+  const padR = big ? 22 : 6;
+  const x = (i: number) => padX + (pts.length === 1 ? (w - padX - padR) / 2 : (i * (w - padX - padR)) / (pts.length - 1));
   const y = (v: number) => padT + (1 - (v - lo) / (hi - lo)) * (h - padT - padB);
   const d = pts.map((p, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(p.value).toFixed(1)}`).join(' ');
   return (
@@ -39,7 +40,7 @@ export const Sparkline = ({ prm, pts, w = 120, h = 30, big = false }: { prm: Lab
       {big && (
         <>
           <text x={2} y={y(prm.high) + 4} fontSize={10} fill="#64748b">{prm.high}</text>
-          <text x={2} y={y(prm.low) + 4} fontSize={10} fill="#64748b">{prm.low}</text>
+          {y(prm.low) - y(prm.high) > 12 && <text x={2} y={y(prm.low) + 4} fontSize={10} fill="#64748b">{prm.low}</text>}
           {pts.map((p, i) => (i % Math.ceil(pts.length / 8) === 0 || i === pts.length - 1) && (
             <text key={'t' + i} x={x(i)} y={h - 4} fontSize={10} textAnchor="middle" fill="#64748b">{shortDate(p.date)}</text>
           ))}
@@ -145,7 +146,7 @@ export const LabResultsPanel = ({ patient }: { patient: Patient }) => {
                           <tr className="lab-expanded">
                             <td colSpan={dates.length + 4}>
                               <div style={{ overflowX: 'auto' }}>
-                                <Sparkline prm={prm} pts={pts} w={Math.max(420, pts.length * 48)} h={170} big />
+                                <Sparkline prm={prm} pts={pts} w={Math.max(640, pts.length * 56)} h={180} big />
                               </div>
                               <div className="muted" style={{ fontSize: 11 }}>
                                 {prm.name} ({prm.unit || 'adimensionale'}) · banda verde = intervallo di riferimento {prm.low}–{prm.high}
