@@ -1,5 +1,5 @@
 // MicroBoard Service Worker for PWA Support
-const CACHE_NAME = 'microboard-v1';
+const CACHE_NAME = 'microboard-v2';
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();
