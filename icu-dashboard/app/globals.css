@@ -2575,3 +2575,37 @@ th {
     color: #0284C7 !important;
   }
 }
+
+/* ===== Esami: tab Laboratorio / Microbiologia / Radiologia ===== */
+.exam-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--line); margin-bottom: 8px; }
+.exam-tab { background: none; border: none; border-bottom: 2.5px solid transparent; padding: 8px 14px; font-weight: 600; font-size: 13px; color: var(--muted); cursor: pointer; }
+.exam-tab:hover { color: var(--ink); }
+.exam-tab.active { color: var(--ink); border-bottom-color: var(--pend); }
+.lis-badge { display: inline-block; margin-left: 6px; font-size: 9.5px; font-weight: 700; letter-spacing: .03em; padding: 1px 6px; border-radius: 8px; background: var(--pend-t); color: var(--pend); border: 1px solid #bae6fd; vertical-align: middle; }
+.lab-scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; }
+.lab-table { border-collapse: collapse; width: 100%; font-size: 12.5px; }
+.lab-table th { position: sticky; top: 0; background: #f8fafc; text-align: left; font-size: 11px; font-weight: 700; color: var(--muted); padding: 6px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.lab-table td { padding: 4px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.lab-sticky { position: sticky; left: 0; background: var(--panel); z-index: 1; }
+.lab-table th.lab-sticky { background: #f8fafc; z-index: 2; }
+.lab-group td { background: #f1f5f9; font-weight: 700; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: #334155; }
+.lab-row { cursor: pointer; }
+.lab-row:hover td { background: #f8fafc; }
+.lab-last { background: #f0f9ff; }
+.lab-expanded td { background: #fcfdfe; padding: 10px; }
+.rad-list { display: flex; flex-direction: column; gap: 6px; }
+.rad-item { border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+.rad-item.open { border-color: var(--line-strong); }
+.rad-head { width: 100%; display: grid; grid-template-columns: 44px 72px minmax(140px, 220px) 1fr; gap: 10px; align-items: center; text-align: left; background: none; border: none; padding: 8px 10px; cursor: pointer; font-size: 12.5px; }
+.rad-head:disabled { cursor: default; opacity: .75; }
+.rad-mod { color: #fff; font-weight: 700; font-size: 11px; text-align: center; border-radius: 5px; padding: 2px 0; }
+.rad-date { font-variant-numeric: tabular-nums; }
+.rad-exam { font-weight: 600; }
+.rad-concl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rad-body { padding: 4px 12px 10px 64px; font-size: 12.5px; line-height: 1.5; }
+.rad-body p { margin: 4px 0; }
+@media (max-width: 700px) {
+  .rad-head { grid-template-columns: 40px 1fr; }
+  .rad-exam, .rad-concl { grid-column: 1 / -1; }
+  .rad-body { padding-left: 12px; }
+}

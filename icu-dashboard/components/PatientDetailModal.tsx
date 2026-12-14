@@ -6,6 +6,8 @@ import { CatType, Sample, AntibioticTherapy, PatientDevice } from '@/lib/types';
 import { Chip } from './DashboardComponents';
 import { Pencil, Trash2, Pill, History, Clock, RotateCcw, Calculator, Plus, FileDown } from 'lucide-react';
 import { generatePatientPdfReport } from '@/lib/pdfReport';
+import { LabResultsPanel } from './LabResultsPanel';
+import { RadiologyPanel } from './RadiologyPanel';
 
 const SHORT_CAT: Record<string, string> = {
   sig: '🔴 Infezione',
@@ -41,6 +43,7 @@ export const PatientDetailModal = () => {
   const [quickGenes, setQuickGenes] = useState<string[]>([]);
   const [confirmDeletePatient, setConfirmDeletePatient] = useState(false);
   const [showAbxHistory, setShowAbxHistory] = useState(true);
+  const [examTab, setExamTab] = useState<'lab' | 'micro' | 'rad'>('lab');
 
   // Device Management State
   const [showAddDevice, setShowAddDevice] = useState(false);
@@ -1002,9 +1005,19 @@ export const PatientDetailModal = () => {
 
               {/* Main Body: Dense Single-Line Exam Records with Edit & Delete */}
               <div className="p-modal-body">
+                <div className="exam-tabs" role="tablist">
+                  {([['lab', 'Laboratorio'], ['micro', 'Microbiologia'], ['rad', 'Radiologia']] as const).map(([k, label]) => (
+                    <button key={k} type="button" role="tab" aria-selected={examTab === k} className={`exam-tab ${examTab === k ? 'active' : ''}`} onClick={() => setExamTab(k)}>
+                      {label}{k === 'micro' && ` (${ss.length})`}
+                    </button>
+                  ))}
+                </div>
+                {examTab === 'lab' && <LabResultsPanel patient={currentPatient} />}
+                {examTab === 'rad' && <RadiologyPanel patient={currentPatient} />}
+                {examTab === 'micro' && (<>
                 <div className="exam-table-bar">
                   <span style={{ fontWeight: 700, fontSize: '13px' }}>
-                    Referti microbiologici ({ss.length})
+                    Referti microbiologici ({ss.length}) <span className="lis-badge">LIS · simulazione</span>
                   </span>
                   <span className="muted" style={{ fontSize: '11.5px' }}>
                     {ss.filter(s => getEffectiveCat(s) === 'sig').length} Infezioni • Tocca per dettagli
@@ -1370,6 +1383,7 @@ export const PatientDetailModal = () => {
                     Nessun esame registrato per questo letto.
                   </div>
                 )}
+                </>)}
               </div>
             </>
           ) : (
