@@ -93,6 +93,7 @@ export const LabResultsPanel = ({ patient, antibiotics }: { patient: Patient; an
   const targeted = useMemo(() => simulateTargetedLabs(patient, antibiotics), [patient, antibiotics]);
   const [nCols, setNCols] = useState(5);
   const [expanded, setExpanded] = useState<string | null>(null);
+  const [expandedTargeted, setExpandedTargeted] = useState<string | null>(null);
   const [onlyAbn, setOnlyAbn] = useState(false);
   const [view, setView] = useState<ViewMode>('all');
   const [query, setQuery] = useState('');
@@ -230,7 +231,7 @@ export const LabResultsPanel = ({ patient, antibiotics }: { patient: Patient; an
       {showTargeted && filteredTargeted.length > 0 && (
         <div className="targeted-panels-wrap">
           <div className="targeted-panels-title">
-            Pannelli mirati e TDM su richiesta <span className="muted" style={{ fontWeight: 400 }}>(compaiono solo gli esami eseguiti)</span>
+            Pannelli mirati e TDM su richiesta <span className="muted" style={{ fontWeight: 400 }}>(mostra l&apos;ultimo valore · clicca per lo storico)</span>
           </div>
           <div className="targeted-grid">
             {TARGETED_GROUPS.map(g => {
@@ -240,26 +241,57 @@ export const LabResultsPanel = ({ patient, antibiotics }: { patient: Patient; an
                 <div key={g} className="targeted-card">
                   <div className="targeted-card-head">{g}</div>
                   <div className="targeted-card-rows">
-                    {items.map(it => (
-                      <div key={it.id} className="targeted-row">
-                        <span className="t-name" title={it.comment || it.ref}>
-                          <strong>{it.test}</strong>
-                          <span className="muted t-date">{shortDate(it.date)}</span>
-                        </span>
-                        <span className="t-vals">
-                          <span className={`sp-val ${it.interp}`}>
-                            {it.value}{it.unit ? ` ${it.unit}` : ''}
-                            {it.interp === 'alto' ? ' ↑' : it.interp === 'basso' ? ' ↓' : ''}
-                          </span>
-                          {it.prevValue && (
-                            <span className="muted t-prev" title={`Precedente del ${shortDate(it.prevDate || '')}`}>
-                              (prec. {it.prevValue})
+                    {items.map(it => {
+                      const hasHist = it.history.length > 1;
+                      const isOpen = expandedTargeted === it.id;
+                      const synthParam: LabParam = { code: it.id, name: it.test, unit: it.unit || '', low: it.lo, high: it.hi, base: it.lo, vol: 0, dec: it.dec };
+                      return (
+                        <div key={it.id} className="targeted-item">
+                          <div
+                            className={`targeted-row ${hasHist ? 'clickable' : ''} ${isOpen ? 'open' : ''}`}
+                            onClick={() => hasHist && setExpandedTargeted(isOpen ? null : it.id)}
+                            title={hasHist ? `Clicca per vedere tutti i ${it.history.length} dosaggi` : (it.comment || it.ref)}
+                          >
+                            <span className="t-name">
+                              <strong>{it.test}</strong>
+                              <span className="muted t-date">{shortDate(it.date)}</span>
+                              {hasHist && <span className="t-hist-badge">{isOpen ? '▾' : '▸'} {it.history.length}</span>}
                             </span>
+                            <span className="t-vals">
+                              <span className={`sp-val ${it.interp}`}>
+                                {it.value}{it.unit ? ` ${it.unit}` : ''}
+                                {it.interp === 'alto' ? ' ↑' : it.interp === 'basso' ? ' ↓' : ''}
+                              </span>
+                              {it.prevValue && (
+                                <span className="muted t-prev" title={`Precedente del ${shortDate(it.prevDate || '')}`}>
+                                  (prec. {it.prevValue})
+                                </span>
+                              )}
+                              <span className="muted t-ref">{it.ref}</span>
+                            </span>
+                          </div>
+                          {isOpen && (
+                            <div className="targeted-hist-drawer">
+                              <Sparkline prm={synthParam} pts={it.history.map(h => ({ date: h.date, value: h.value }))} w={270} h={64} big />
+                              <div className="targeted-hist-list">
+                                {[...it.history].reverse().map((h, idx) => (
+                                  <div key={idx} className="targeted-hist-row">
+                                    <span className="font-mono muted">{fmtDMY(h.date)}</span>
+                                    <span className={`sp-val ${h.interp}`}>
+                                      {h.value}{it.unit ? ` ${it.unit}` : ''}
+                                      {h.interp === 'alto' ? ' ↑' : h.interp === 'basso' ? ' ↓' : ''}
+                                    </span>
+                                    <span className={`sp-pill ${h.interp}`}>
+                                      {h.interp === 'ok' ? 'In target' : h.interp === 'alto' ? 'Alto' : 'Basso'}
+                                    </span>
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
                           )}
-                          <span className="muted t-ref">{it.ref}</span>
-                        </span>
-                      </div>
-                    ))}
+                        </div>
+                      );
+                    })}
                   </div>
                 </div>
               );

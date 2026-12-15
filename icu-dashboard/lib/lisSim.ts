@@ -239,6 +239,12 @@ export type TargetedLabGroup =
   | 'Cardiaci'
   | 'Metabolismo & Nutrizione';
 
+export interface TargetedLabPoint {
+  date: string;
+  value: number;
+  interp: 'ok' | 'alto' | 'basso';
+}
+
 export interface TargetedLabResult {
   id: string;
   group: TargetedLabGroup;
@@ -248,9 +254,13 @@ export interface TargetedLabResult {
   prevValue?: string;
   prevDate?: string;
   unit?: string;
+  lo: number;
+  hi: number;
+  dec: number;
   ref: string;
   interp: 'ok' | 'alto' | 'basso';
   comment?: string;
+  history: TargetedLabPoint[];
 }
 
 const TDM_DRUGS: { match: RegExp; test: string; unit: string; lo: number; hi: number; ref: string }[] = [
@@ -271,29 +281,47 @@ export function simulateTargetedLabs(p: Patient, abx: AntibioticTherapy[]): Targ
   let k = 0;
   const id = () => `${p.id}-tl-${k++}`;
 
-  // 1. TDM Farmaci (ultimo dosaggio + eventuale precedente)
+  const interpOf = (v: number, lo: number, hi: number): 'ok' | 'alto' | 'basso' => (v < lo ? 'basso' : v > hi ? 'alto' : 'ok');
+
+  // 1. TDM Farmaci (storico ogni 2 giorni dall'avvio o negli ultimi giorni)
   const drugs = abx.map(a => ({ a, d: TDM_DRUGS.find(d => d.match.test(a.drug)) })).filter(x => x.d);
   const list = drugs.length ? drugs : [{ a: null, d: TDM_DRUGS[0] }];
-  for (const { d } of list) {
+  for (const { a, d } of list) {
     if (!d) continue;
-    const prevVal = Number((d.lo * (0.65 + r() * 0.8)).toFixed(1));
-    const curVal = Number((d.lo * (0.65 + r() * 0.85)).toFixed(1));
+    const from = a
+      ? Math.min(span, Math.max(0, Math.round((new Date(todayISO + 'T12:00:00').getTime() - new Date(a.startDate + 'T12:00:00').getTime()) / 864e5) - 1))
+      : Math.min(span, 6);
+    const history: TargetedLabPoint[] = [];
+    for (let day = Math.max(0, from); day >= 0; day -= 2) {
+      const val = Number((d.lo * (0.65 + r() * 0.85)).toFixed(1));
+      history.push({ date: addDays(todayISO, -day), value: val, interp: interpOf(val, d.lo, d.hi) });
+    }
+    if (!history.length) {
+      const val = Number((d.lo * (0.7 + r() * 0.7)).toFixed(1));
+      history.push({ date: todayISO, value: val, interp: interpOf(val, d.lo, d.hi) });
+    }
+    const last = history[history.length - 1];
+    const prev = history.length >= 2 ? history[history.length - 2] : undefined;
     out.push({
       id: id(),
       group: 'TDM Farmaci',
-      date: todayISO,
-      prevDate: span >= 2 ? addDays(todayISO, -2) : undefined,
-      prevValue: span >= 2 ? String(prevVal) : undefined,
+      date: last.date,
+      prevDate: prev?.date,
+      prevValue: prev !== undefined ? String(prev.value) : undefined,
       test: d.test,
-      value: String(curVal),
+      value: String(last.value),
       unit: d.unit,
+      lo: d.lo,
+      hi: d.hi,
+      dec: 1,
       ref: d.ref,
-      interp: curVal < d.lo ? 'basso' : curVal > d.hi ? 'alto' : 'ok',
-      comment: curVal < d.lo ? 'Sottodosato' : curVal > d.hi ? 'Sovradosato' : 'In target',
+      interp: last.interp,
+      comment: last.interp === 'basso' ? 'Sottodosato' : last.interp === 'alto' ? 'Sovradosato' : 'In target',
+      history,
     });
   }
 
-  // Helper per esami non quotidiani
+  // Helper per esami non quotidiani con storico opzionale
   const addExam = (
     group: TargetedLabGroup,
     test: string,
@@ -301,51 +329,64 @@ export function simulateTargetedLabs(p: Patient, abx: AntibioticTherapy[]): Targ
     lo: number,
     hi: number,
     dec: number,
-    daysAgo: number,
-    raw: number,
-    prevRaw?: number
+    daysList: number[],
+    baseVal: number,
+    vol = 0.18
   ) => {
-    const val = Number(raw.toFixed(dec));
+    const validDays = Array.from(new Set(daysList.map(d => Math.min(d, span)))).sort((a, b) => b - a);
+    let cur = baseVal;
+    const history: TargetedLabPoint[] = validDays.map((d, idx) => {
+      if (idx > 0) cur = Math.max(lo * 0.25 || 0.05, cur * (1 + (r() - 0.5) * 2 * vol));
+      const val = Number(cur.toFixed(dec));
+      return { date: addDays(todayISO, -d), value: val, interp: interpOf(val, lo, hi) };
+    });
+    const last = history[history.length - 1];
+    const prev = history.length >= 2 ? history[history.length - 2] : undefined;
     out.push({
       id: id(),
       group,
-      date: addDays(todayISO, -Math.min(daysAgo, span)),
-      prevDate: prevRaw !== undefined && span > daysAgo + 2 ? addDays(todayISO, -Math.min(daysAgo + 3, span)) : undefined,
-      prevValue: prevRaw !== undefined && span > daysAgo + 2 ? Number(prevRaw.toFixed(dec)).toString() : undefined,
+      date: last.date,
+      prevDate: prev?.date,
+      prevValue: prev !== undefined ? String(prev.value) : undefined,
       test,
-      value: String(val),
+      value: String(last.value),
       unit,
+      lo,
+      hi,
+      dec,
       ref: `${lo}–${hi}`,
-      interp: val < lo ? 'basso' : val > hi ? 'alto' : 'ok',
+      interp: last.interp,
+      history,
     });
   };
 
-  // 2. Assetto marziale
+  // 2. Assetto marziale (1-2 dosaggi se degenza > 5 gg)
   const fe = 25 + r() * 90;
   const trf = 130 + r() * 140;
   const ferr = 120 + r() * 950;
   const tsat = (fe / (trf * 1.4)) * 100;
-  addExam('Assetto marziale', 'Sideremia', 'µg/dL', 50, 160, 0, 2, fe);
-  addExam('Assetto marziale', 'Transferrina', 'mg/dL', 200, 360, 0, 2, trf);
-  addExam('Assetto marziale', 'Ferritina', 'ng/mL', 30, 300, 0, 2, ferr);
-  addExam('Assetto marziale', 'Sat. Transferrina', '%', 20, 50, 0, 2, tsat);
+  const marzDays = span >= 6 ? [6, 1] : [2];
+  addExam('Assetto marziale', 'Sideremia', 'µg/dL', 50, 160, 0, marzDays, fe);
+  addExam('Assetto marziale', 'Transferrina', 'mg/dL', 200, 360, 0, marzDays, trf, 0.1);
+  addExam('Assetto marziale', 'Ferritina', 'ng/mL', 30, 300, 0, marzDays, ferr);
+  addExam('Assetto marziale', 'Sat. Transferrina', '%', 20, 50, 0, marzDays, tsat);
 
-  // 3. Tiroide
-  addExam('Tiroide', 'TSH', 'mUI/L', 0.4, 4.0, 2, 3, 0.3 + r() * 5.2);
-  addExam('Tiroide', 'fT3', 'pg/mL', 2.0, 4.4, 1, 3, 1.4 + r() * 2.4);
-  addExam('Tiroide', 'fT4', 'ng/dL', 0.9, 1.7, 2, 3, 0.8 + r() * 1.0);
+  // 3. Tiroide (di solito 1 dosaggio)
+  addExam('Tiroide', 'TSH', 'mUI/L', 0.4, 4.0, 2, [3], 0.3 + r() * 5.2);
+  addExam('Tiroide', 'fT3', 'pg/mL', 2.0, 4.4, 1, [3], 1.4 + r() * 2.4);
+  addExam('Tiroide', 'fT4', 'ng/dL', 0.9, 1.7, 2, [3], 0.8 + r() * 1.0);
 
-  // 4. Cardiaci
-  const trop = 8 + r() * 120;
-  const bnp = 180 + r() * 2400;
-  addExam('Cardiaci', 'Troponina I hs', 'ng/L', 0, 19, 0, 1, trop, trop * (0.7 + r() * 0.6));
-  addExam('Cardiaci', 'NT-proBNP', 'pg/mL', 0, 300, 0, 1, bnp, bnp * (0.8 + r() * 0.4));
+  // 4. Cardiaci (seriali)
+  const cardDays = span >= 4 ? [5, 3, 1, 0] : [2, 0];
+  addExam('Cardiaci', 'Troponina I hs', 'ng/L', 0, 19, 0, cardDays, 8 + r() * 120, 0.25);
+  addExam('Cardiaci', 'NT-proBNP', 'pg/mL', 0, 300, 0, cardDays, 180 + r() * 2400, 0.2);
 
   // 5. Metabolismo & Nutrizione
-  addExam('Metabolismo & Nutrizione', 'Albumina', 'g/dL', 3.5, 5.0, 1, 1, 2.2 + r() * 1.5, 2.3 + r() * 1.4);
-  addExam('Metabolismo & Nutrizione', 'Prealbumina', 'mg/dL', 20, 40, 0, 2, 10 + r() * 22);
-  addExam('Metabolismo & Nutrizione', 'Lipasi', 'U/L', 10, 60, 0, 2, 20 + r() * 110);
-  addExam('Metabolismo & Nutrizione', 'Ammonio', 'µmol/L', 15, 45, 0, 1, 22 + r() * 48);
+  const nutDays = span >= 4 ? [6, 3, 0] : [2, 0];
+  addExam('Metabolismo & Nutrizione', 'Albumina', 'g/dL', 3.5, 5.0, 1, nutDays, 2.2 + r() * 1.5, 0.08);
+  addExam('Metabolismo & Nutrizione', 'Prealbumina', 'mg/dL', 20, 40, 0, marzDays, 10 + r() * 22, 0.12);
+  addExam('Metabolismo & Nutrizione', 'Lipasi', 'U/L', 10, 60, 0, [2], 20 + r() * 110);
+  addExam('Metabolismo & Nutrizione', 'Ammonio', 'µmol/L', 15, 45, 0, nutDays, 22 + r() * 48, 0.22);
 
   return out;
 }
