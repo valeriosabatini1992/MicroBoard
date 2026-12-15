@@ -262,11 +262,6 @@ export const LabResultsPanel = ({ patient, antibiotics }: { patient: Patient; an
                                 {it.value}{it.unit ? ` ${it.unit}` : ''}
                                 {it.interp === 'alto' ? ' ↑' : it.interp === 'basso' ? ' ↓' : ''}
                               </span>
-                              {it.prevValue && (
-                                <span className="muted t-prev" title={`Precedente del ${shortDate(it.prevDate || '')}`}>
-                                  (prec. {it.prevValue})
-                                </span>
-                              )}
                               <span className="muted t-ref">{it.ref}</span>
                             </span>
                           </div>

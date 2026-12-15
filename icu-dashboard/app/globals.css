@@ -2707,3 +2707,8 @@ th {
 .targeted-hist-drawer { background: #f8fafc; border-top: 1px dashed var(--line); padding: 6px 8px; }
 .targeted-hist-list { display: flex; flex-direction: column; gap: 2px; margin-top: 4px; }
 .targeted-hist-row { display: flex; justify-content: space-between; align-items: center; font-size: 11px; padding: 1px 2px; }
+
+/* ===== Evidenziazione colonna esami di routine più recenti ===== */
+.lab-table th.lab-last { background: #0369a1; color: #ffffff; border-left: 2px solid #0284c7; border-right: 2px solid #0284c7; }
+.lab-table td.lab-last { background: #e0f2fe; border-left: 2px solid #7dd3fc; border-right: 2px solid #7dd3fc; font-weight: 700; }
+.lab-row:hover td.lab-last { background: #bae6fd; }
