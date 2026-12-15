@@ -2712,3 +2712,14 @@ th {
 .lab-table th.lab-last { background: #0369a1; color: #ffffff; border-left: 2px solid #0284c7; border-right: 2px solid #0284c7; }
 .lab-table td.lab-last { background: #e0f2fe; border-left: 2px solid #7dd3fc; border-right: 2px solid #7dd3fc; font-weight: 700; }
 .lab-row:hover td.lab-last { background: #bae6fd; }
+
+/* ===== Microbiologia compatta su 1 riga, senza blu tratteggiato ===== */
+.micro-inline { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.sp-pill.pend-solid { background: #f1f5f9; color: #334155; border: 1px solid #cbd5e1; }
+.dense-row-header { padding: 4px 10px !important; font-size: 10.5px !important; }
+.dense-row { padding: 3px 10px !important; min-height: 0 !important; font-size: 12px !important; border-left: none !important; }
+.dense-row.pend, .dense-row.sig, .dense-row.col, .dense-row.con, .dense-row.neg { border-left: none !important; }
+.chip.val, .chip.pend { border-style: solid !important; }
+.lis-mini-btn { padding: 1px 6px; font-size: 10.5px; }
+.lis-cat-pill { padding: 1px 6px; font-size: 10.5px; }
+.lis-source-pill { padding: 1px 5px; font-size: 9.5px; }
