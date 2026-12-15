@@ -231,51 +231,145 @@ export function toHl7(s: Sample, p: Patient): string {
   return lines.join('\n');
 }
 
-// ---- Esami speciali: TDM, marcatori fungini, sierologia/virologia ----
-export interface SpecialResult {
+// ---- Pannelli mirati / su richiesta (dentro Laboratorio) ----
+export type TargetedLabGroup =
+  | 'TDM Farmaci'
+  | 'Assetto marziale'
+  | 'Tiroide'
+  | 'Cardiaci'
+  | 'Metabolismo & Nutrizione';
+
+export interface TargetedLabResult {
   id: string;
-  group: 'TDM' | 'Marcatori fungini' | 'Sierologia e virologia' | 'Antigeni urinari';
+  group: TargetedLabGroup;
+  date: string;
+  test: string;
+  value: string;
+  prevValue?: string;
+  prevDate?: string;
+  unit?: string;
+  ref: string;
+  interp: 'ok' | 'alto' | 'basso';
+  comment?: string;
+}
+
+const TDM_DRUGS: { match: RegExp; test: string; unit: string; lo: number; hi: number; ref: string }[] = [
+  { match: /vancomic/i, test: 'Vancomicina Cmin', unit: 'mg/L', lo: 15, hi: 20, ref: 'target 15–20' },
+  { match: /meropen/i, test: 'Meropenem CSS', unit: 'mg/L', lo: 8, hi: 40, ref: 'target 8–40' },
+  { match: /linezol/i, test: 'Linezolid Cmin', unit: 'mg/L', lo: 2, hi: 7, ref: 'target 2–7' },
+  { match: /amikac/i, test: 'Amikacina Cmax', unit: 'mg/L', lo: 60, hi: 80, ref: 'target 60–80' },
+  { match: /teicopl/i, test: 'Teicoplanina Cmin', unit: 'mg/L', lo: 20, hi: 40, ref: 'target 20–40' },
+  { match: /voricon/i, test: 'Voriconazolo Cmin', unit: 'mg/L', lo: 1, hi: 5.5, ref: 'target 1–5.5' },
+  { match: /piperac|tazob/i, test: 'Piperacillina CSS', unit: 'mg/L', lo: 32, hi: 100, ref: 'target 32–100' },
+];
+
+export function simulateTargetedLabs(p: Patient, abx: AntibioticTherapy[]): TargetedLabResult[] {
+  const r = rng(seedOf(p.id + 'TARGETED'));
+  const start = p.admitted && p.admitted <= todayISO ? p.admitted : todayISO;
+  const span = Math.min(MAX_DAYS - 1, Math.round((new Date(todayISO + 'T12:00:00').getTime() - new Date(start + 'T12:00:00').getTime()) / 864e5));
+  const out: TargetedLabResult[] = [];
+  let k = 0;
+  const id = () => `${p.id}-tl-${k++}`;
+
+  // 1. TDM Farmaci (ultimo dosaggio + eventuale precedente)
+  const drugs = abx.map(a => ({ a, d: TDM_DRUGS.find(d => d.match.test(a.drug)) })).filter(x => x.d);
+  const list = drugs.length ? drugs : [{ a: null, d: TDM_DRUGS[0] }];
+  for (const { d } of list) {
+    if (!d) continue;
+    const prevVal = Number((d.lo * (0.65 + r() * 0.8)).toFixed(1));
+    const curVal = Number((d.lo * (0.65 + r() * 0.85)).toFixed(1));
+    out.push({
+      id: id(),
+      group: 'TDM Farmaci',
+      date: todayISO,
+      prevDate: span >= 2 ? addDays(todayISO, -2) : undefined,
+      prevValue: span >= 2 ? String(prevVal) : undefined,
+      test: d.test,
+      value: String(curVal),
+      unit: d.unit,
+      ref: d.ref,
+      interp: curVal < d.lo ? 'basso' : curVal > d.hi ? 'alto' : 'ok',
+      comment: curVal < d.lo ? 'Sottodosato' : curVal > d.hi ? 'Sovradosato' : 'In target',
+    });
+  }
+
+  // Helper per esami non quotidiani
+  const addExam = (
+    group: TargetedLabGroup,
+    test: string,
+    unit: string,
+    lo: number,
+    hi: number,
+    dec: number,
+    daysAgo: number,
+    raw: number,
+    prevRaw?: number
+  ) => {
+    const val = Number(raw.toFixed(dec));
+    out.push({
+      id: id(),
+      group,
+      date: addDays(todayISO, -Math.min(daysAgo, span)),
+      prevDate: prevRaw !== undefined && span > daysAgo + 2 ? addDays(todayISO, -Math.min(daysAgo + 3, span)) : undefined,
+      prevValue: prevRaw !== undefined && span > daysAgo + 2 ? Number(prevRaw.toFixed(dec)).toString() : undefined,
+      test,
+      value: String(val),
+      unit,
+      ref: `${lo}–${hi}`,
+      interp: val < lo ? 'basso' : val > hi ? 'alto' : 'ok',
+    });
+  };
+
+  // 2. Assetto marziale
+  const fe = 25 + r() * 90;
+  const trf = 130 + r() * 140;
+  const ferr = 120 + r() * 950;
+  const tsat = (fe / (trf * 1.4)) * 100;
+  addExam('Assetto marziale', 'Sideremia', 'µg/dL', 50, 160, 0, 2, fe);
+  addExam('Assetto marziale', 'Transferrina', 'mg/dL', 200, 360, 0, 2, trf);
+  addExam('Assetto marziale', 'Ferritina', 'ng/mL', 30, 300, 0, 2, ferr);
+  addExam('Assetto marziale', 'Sat. Transferrina', '%', 20, 50, 0, 2, tsat);
+
+  // 3. Tiroide
+  addExam('Tiroide', 'TSH', 'mUI/L', 0.4, 4.0, 2, 3, 0.3 + r() * 5.2);
+  addExam('Tiroide', 'fT3', 'pg/mL', 2.0, 4.4, 1, 3, 1.4 + r() * 2.4);
+  addExam('Tiroide', 'fT4', 'ng/dL', 0.9, 1.7, 2, 3, 0.8 + r() * 1.0);
+
+  // 4. Cardiaci
+  const trop = 8 + r() * 120;
+  const bnp = 180 + r() * 2400;
+  addExam('Cardiaci', 'Troponina I hs', 'ng/L', 0, 19, 0, 1, trop, trop * (0.7 + r() * 0.6));
+  addExam('Cardiaci', 'NT-proBNP', 'pg/mL', 0, 300, 0, 1, bnp, bnp * (0.8 + r() * 0.4));
+
+  // 5. Metabolismo & Nutrizione
+  addExam('Metabolismo & Nutrizione', 'Albumina', 'g/dL', 3.5, 5.0, 1, 1, 2.2 + r() * 1.5, 2.3 + r() * 1.4);
+  addExam('Metabolismo & Nutrizione', 'Prealbumina', 'mg/dL', 20, 40, 0, 2, 10 + r() * 22);
+  addExam('Metabolismo & Nutrizione', 'Lipasi', 'U/L', 10, 60, 0, 2, 20 + r() * 110);
+  addExam('Metabolismo & Nutrizione', 'Ammonio', 'µmol/L', 15, 45, 0, 1, 22 + r() * 48);
+
+  return out;
+}
+
+// ---- Esami di laboratorio infettivologici (tab separata) ----
+export interface InfectiousLabResult {
+  id: string;
+  group: 'Marcatori fungini' | 'Sierologia e virologia' | 'Antigeni urinari';
   date: string;
   test: string;
   value: string;
   unit?: string;
   ref: string;
-  interp: 'ok' | 'alto' | 'basso' | 'pos' | 'neg';
+  interp: 'pos' | 'neg';
   comment?: string;
 }
 
-const TDM_DRUGS: { match: RegExp; test: string; unit: string; lo: number; hi: number; ref: string }[] = [
-  { match: /vancomic/i, test: 'Vancomicina (valle)', unit: 'mg/L', lo: 15, hi: 20, ref: 'target 15–20' },
-  { match: /meropen/i, test: 'Meropenem (valle)', unit: 'mg/L', lo: 8, hi: 40, ref: 'target fT>MIC 100% (8–40)' },
-  { match: /linezol/i, test: 'Linezolid (valle)', unit: 'mg/L', lo: 2, hi: 7, ref: 'target 2–7' },
-  { match: /amikac/i, test: 'Amikacina (picco)', unit: 'mg/L', lo: 60, hi: 80, ref: 'target picco 60–80' },
-  { match: /teicopl/i, test: 'Teicoplanina (valle)', unit: 'mg/L', lo: 20, hi: 40, ref: 'target 20–40' },
-  { match: /voricon/i, test: 'Voriconazolo (valle)', unit: 'mg/L', lo: 1, hi: 5.5, ref: 'target 1–5.5' },
-  { match: /piperac|tazob/i, test: 'Piperacillina (steady state)', unit: 'mg/L', lo: 32, hi: 100, ref: 'target 32–100' },
-];
-
-export function simulateSpecial(p: Patient, abx: AntibioticTherapy[]): SpecialResult[] {
-  const r = rng(seedOf(p.id + 'SPECIAL'));
+export function simulateInfectiousLab(p: Patient): InfectiousLabResult[] {
+  const r = rng(seedOf(p.id + 'INFECTLAB'));
   const start = p.admitted && p.admitted <= todayISO ? p.admitted : todayISO;
   const span = Math.min(MAX_DAYS - 1, Math.round((new Date(todayISO + 'T12:00:00').getTime() - new Date(start + 'T12:00:00').getTime()) / 864e5));
-  const out: SpecialResult[] = [];
+  const out: InfectiousLabResult[] = [];
   let k = 0;
-  const id = () => `${p.id}-sp-${k++}`;
-
-  // TDM per ogni antibiotico (attivo o recente) monitorabile; se nessuno, mostra un esempio di vancomicina
-  const drugs = abx.map(a => ({ a, d: TDM_DRUGS.find(d => d.match.test(a.drug)) })).filter(x => x.d);
-  const list = drugs.length ? drugs : [{ a: null, d: TDM_DRUGS[0] }];
-  for (const { a, d } of list) {
-    if (!d) continue;
-    const from = a ? Math.max(0, Math.round((new Date(todayISO + 'T12:00:00').getTime() - new Date(a.startDate + 'T12:00:00').getTime()) / 864e5) - 1) : Math.min(span, 4);
-    for (let day = Math.min(from, span); day >= 0; day -= 2) {
-      const v = d.lo * (0.6 + r() * 0.9);
-      const val = Number(v.toFixed(1));
-      out.push({ id: id(), group: 'TDM', date: addDays(todayISO, -day), test: d.test, value: String(val), unit: d.unit, ref: d.ref,
-        interp: val < d.lo ? 'basso' : val > d.hi ? 'alto' : 'ok',
-        comment: val < d.lo ? 'Sottodosaggio: valutare aumento dose' : val > d.hi ? 'Sovradosaggio: valutare riduzione / intervallo' : 'In range' });
-    }
-  }
+  const id = () => `${p.id}-il-${k++}`;
 
   // Marcatori fungini
   for (let day = span; day >= 0; day -= 3 + Math.floor(r() * 2)) {
@@ -285,10 +379,11 @@ export function simulateSpecial(p: Patient, abx: AntibioticTherapy[]): SpecialRe
     out.push({ id: id(), group: 'Marcatori fungini', date: addDays(todayISO, -day), test: 'Galattomannano siero', value: String(gm), unit: 'indice', ref: '< 0.5', interp: gm >= 0.5 ? 'pos' : 'neg' });
   }
 
-  // Sierologia / virologia (una tantum all'ingresso + CMV seriale)
+  // Sierologia / virologia
   const d0 = addDays(todayISO, -span);
+  const hasHiv = /hiv/i.test(`${p.code} ${p.summary} ${p.dx}`);
   out.push(
-    { id: id(), group: 'Sierologia e virologia', date: d0, test: 'HIV Ab/Ag', value: 'Non reattivo', ref: 'Non reattivo', interp: 'neg' },
+    { id: id(), group: 'Sierologia e virologia', date: d0, test: 'HIV Ab/Ag', value: hasHiv ? 'Reattivo' : 'Non reattivo', ref: 'Non reattivo', interp: hasHiv ? 'pos' : 'neg' },
     { id: id(), group: 'Sierologia e virologia', date: d0, test: 'HBsAg', value: 'Negativo', ref: 'Negativo', interp: 'neg' },
     { id: id(), group: 'Sierologia e virologia', date: d0, test: 'Anti-HCV', value: 'Negativo', ref: 'Negativo', interp: 'neg' },
     { id: id(), group: 'Sierologia e virologia', date: d0, test: 'CMV IgG / IgM', value: 'IgG pos / IgM neg', ref: '', interp: 'pos', comment: 'Pregressa infezione' },
@@ -299,12 +394,11 @@ export function simulateSpecial(p: Patient, abx: AntibioticTherapy[]): SpecialRe
   }
 
   // Antigeni urinari
+  const pneuPos = r() < 0.3;
   out.push(
     { id: id(), group: 'Antigeni urinari', date: d0, test: 'Ag urinario Legionella', value: 'Negativo', ref: 'Negativo', interp: 'neg' },
-    { id: id(), group: 'Antigeni urinari', date: d0, test: 'Ag urinario Pneumococco', value: r() < 0.3 ? 'Positivo' : 'Negativo', ref: 'Negativo', interp: 'neg' },
+    { id: id(), group: 'Antigeni urinari', date: d0, test: 'Ag urinario Pneumococco', value: pneuPos ? 'Positivo' : 'Negativo', ref: 'Negativo', interp: pneuPos ? 'pos' : 'neg' },
   );
-  const last = out[out.length - 1];
-  if (last.value === 'Positivo') last.interp = 'pos';
 
   return out.sort((a, b) => b.date.localeCompare(a.date));
 }
