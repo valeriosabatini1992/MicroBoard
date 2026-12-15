@@ -8,17 +8,20 @@ const MOD_COLOR: Record<string, string> = { RX: '#0369a1', TC: '#7c3aed', ECO: '
 
 export const RadiologyPanel = ({ patient }: { patient: Patient }) => {
   const reports = useMemo(() => simulateRadiology(patient), [patient]);
-  const [open, setOpen] = useState<string | null>(reports.find(r => r.status === 'refertato')?.id ?? null);
+  const [open, setOpen] = useState<string | null>(null);
   const [mod, setMod] = useState<string>('all');
   const list = reports.filter(r => mod === 'all' || r.modality === mod);
 
   return (
     <div>
-      <div className="exam-table-bar">
-        <span style={{ fontWeight: 700, fontSize: '13px' }}>
-          Referti radiologici ({reports.length}) <span className="lis-badge">RIS · simulazione</span>
+      <div className="exam-table-bar compact" style={{ flexWrap: 'wrap', gap: 6 }}>
+        <span style={{ fontWeight: 700, fontSize: '12.5px' }}>
+          Referti radiologici ({reports.length}) <span className="lis-badge">RIS · sim.</span>
+          <span className="muted" style={{ fontWeight: 400, fontSize: '11px', marginLeft: 8 }}>
+            Clicca una riga per il referto integrale RIS
+          </span>
         </span>
-        <select value={mod} onChange={e => setMod(e.target.value)} style={{ fontSize: '11.5px' }}>
+        <select value={mod} onChange={e => setMod(e.target.value)} style={{ fontSize: '11.5px', padding: '1px 4px' }}>
           <option value="all">Tutte le metodiche</option>
           <option value="RX">RX</option>
           <option value="TC">TC</option>
@@ -26,28 +29,74 @@ export const RadiologyPanel = ({ patient }: { patient: Patient }) => {
           <option value="RM">RM</option>
         </select>
       </div>
-      <div className="rad-list">
-        {list.map(r => {
-          const isOpen = open === r.id;
-          return (
-            <div key={r.id} className={`rad-item ${isOpen ? 'open' : ''}`}>
-              <button type="button" className="rad-head" onClick={() => setOpen(isOpen ? null : r.id)} disabled={r.status !== 'refertato'}>
-                <span className="rad-mod" style={{ background: MOD_COLOR[r.modality] }}>{r.modality}</span>
-                <span className="rad-date">{fmtDMY(r.date)}</span>
-                <span className="rad-exam">{r.exam}</span>
-                <span className="rad-concl muted">{r.status === 'refertato' ? r.conclusion : 'Esame eseguito · in attesa di referto'}</span>
-              </button>
-              {isOpen && r.status === 'refertato' && (
-                <div className="rad-body">
-                  <p><strong>Reperti:</strong> {r.findings}</p>
-                  <p><strong>Conclusioni:</strong> {r.conclusion}</p>
-                  <p className="muted" style={{ fontSize: 11 }}>Refertato da {r.radiologist} · {fmtDMY(r.date)}</p>
-                </div>
-              )}
-            </div>
-          );
-        })}
-        {list.length === 0 && <div className="empty" style={{ padding: 24, textAlign: 'center' }}>Nessun referto per questa metodica.</div>}
+
+      <div className="lab-scroll">
+        <table className="lab-table compact">
+          <thead>
+            <tr>
+              <th style={{ width: 46 }}>Mod.</th>
+              <th style={{ width: 76 }}>Data</th>
+              <th style={{ width: 190 }}>Esame</th>
+              <th>Sintesi</th>
+            </tr>
+          </thead>
+          <tbody>
+            {list.map(r => {
+              const isOpen = open === r.id;
+              const canOpen = r.status === 'refertato';
+              return (
+                <React.Fragment key={r.id}>
+                  <tr
+                    className={canOpen ? 'lab-row' : ''}
+                    onClick={() => canOpen && setOpen(isOpen ? null : r.id)}
+                    style={{ opacity: canOpen ? 1 : 0.72 }}
+                  >
+                    <td>
+                      <span className="rad-mod-pill" style={{ background: MOD_COLOR[r.modality] }}>
+                        {r.modality}
+                      </span>
+                    </td>
+                    <td className="font-mono" style={{ fontSize: '11.5px' }}>{fmtDMY(r.date)}</td>
+                    <td><strong>{r.exam}</strong></td>
+                    <td style={{ whiteSpace: 'normal' }}>
+                      <span className={canOpen ? '' : 'muted'}>{r.summary}</span>
+                      {canOpen && <span className="muted" style={{ fontSize: '10.5px', marginLeft: 6 }}>{isOpen ? '▾' : '▸'}</span>}
+                    </td>
+                  </tr>
+                  {isOpen && canOpen && (
+                    <tr className="lab-expanded">
+                      <td colSpan={4} style={{ whiteSpace: 'normal', padding: '10px 14px' }}>
+                        <div className="ris-full-doc">
+                          <div className="ris-doc-head">
+                            <div>
+                              <strong>{r.exam}</strong>
+                              <span className="muted" style={{ marginLeft: 8, fontSize: '11px' }}>Accettazione RIS: {r.accession}</span>
+                            </div>
+                            <div className="muted" style={{ fontSize: '11px' }}>
+                              Validato il {fmtDMY(r.date)} {r.validatedAt.slice(11)} · {r.radiologist}
+                            </div>
+                          </div>
+                          <div className="ris-doc-meta">
+                            <div><strong>Quesito clinico:</strong> {r.indication}</div>
+                            <div><strong>Tecnica:</strong> {r.technique}</div>
+                          </div>
+                          <div className="ris-doc-body">
+                            {r.fullReport.split('\n\n').map((para, i) => (
+                              <p key={i}>{para}</p>
+                            ))}
+                          </div>
+                        </div>
+                      </td>
+                    </tr>
+                  )}
+                </React.Fragment>
+              );
+            })}
+            {list.length === 0 && (
+              <tr><td colSpan={4} className="muted" style={{ textAlign: 'center', padding: 14 }}>Nessun referto per questa metodica.</td></tr>
+            )}
+          </tbody>
+        </table>
       </div>
     </div>
   );

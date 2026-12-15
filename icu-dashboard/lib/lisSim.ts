@@ -98,42 +98,119 @@ export const flagOf = (prm: LabParam, v: number): Flag => {
 // ---- Radiologia (RIS) ----
 export interface RadReport {
   id: string;
+  accession: string;
   date: string;
+  validatedAt: string;
   modality: 'RX' | 'TC' | 'ECO' | 'RM';
   exam: string;
   status: 'refertato' | 'in attesa';
   radiologist: string;
-  findings: string;
-  conclusion: string;
+  indication: string;
+  technique: string;
+  summary: string;     // sintesi breve mostrata a riga chiusa
+  fullReport: string;  // referto integrale importato dal RIS mostrato all'apertura
 }
 
-const RAD_TEMPLATES: Omit<RadReport, 'id' | 'date' | 'status' | 'radiologist'>[] = [
-  { modality: 'RX', exam: 'RX torace a letto (AP)', findings: 'Tubo endotracheale con apice a circa 4 cm dalla carena. CVC giugulare destro con punta in vena cava superiore. Sfumato addensamento parenchimale basale destro. Modesto versamento pleurico bilaterale.', conclusion: 'Addensamento basale destro, compatibile con focolaio flogistico. Presidi in sede.' },
-  { modality: 'RX', exam: 'RX torace a letto (AP)', findings: 'Rispetto al precedente, riduzione dell\'addensamento basale destro. Invariato il modesto versamento pleurico. Presidi invariati.', conclusion: 'Quadro in miglioramento.' },
-  { modality: 'RX', exam: 'RX torace a letto (AP)', findings: 'Comparsa di opacità parenchimale in sede retrocardiaca sinistra. Accentuazione della trama interstiziale perilare bilaterale.', conclusion: 'Nuova opacità retrocardiaca sinistra: da correlare con il quadro clinico (VAP?).' },
-  { modality: 'TC', exam: 'TC torace senza mdc', findings: 'Consolidazioni parenchimali declivi bilaterali con broncogramma aereo, prevalenti a destra. Versamento pleurico bilaterale di grado lieve-moderato. Non pneumotorace.', conclusion: 'Consolidazioni declivi bilaterali; versamento pleurico bilaterale.' },
-  { modality: 'TC', exam: 'TC addome con mdc', findings: 'Non raccolte fluide endoaddominali. Fegato di dimensioni nei limiti. Non dilatazione delle vie biliari. Anse intestinali non distese.', conclusion: 'Non segni di focolai settici addominali.' },
-  { modality: 'ECO', exam: 'Ecografia torace', findings: 'Versamento pleurico destro con spessore massimo di 3 cm, anecogeno. Linee B diffuse bilateralmente.', conclusion: 'Versamento pleurico destro non saccato; sindrome interstiziale.' },
-  { modality: 'TC', exam: 'TC encefalo senza mdc', findings: 'Non lesioni emorragiche acute intra o extra-assiali. Sistema ventricolare in asse, di normali dimensioni.', conclusion: 'Nessuna alterazione acuta.' },
+const RAD_TEMPLATES: Omit<RadReport, 'id' | 'accession' | 'date' | 'validatedAt' | 'status' | 'radiologist'>[] = [
+  {
+    modality: 'RX',
+    exam: 'RX torace a letto (AP)',
+    indication: 'Controllo posizionamento presidi e valutazione parenchima polmonare all\'ingresso in T.I.',
+    technique: 'Esame radiografico del torace eseguito al letto del paziente in decubito supino, proiezione antero-posteriore.',
+    summary: 'Addensamento basale dx (focolaio flogistico). Presidi in sede.',
+    fullReport: `PRESIDI: Tubo endotracheale con estremità distale proiettata a circa 4 cm dalla carena tracheale. Catetere venoso centrale con accesso giugulare interno destro e punta nel tratto distale della vena cava superiore, in prossimità della giunzione cavo-atriale. Sondino naso-gastrico con apice in sede sottodiaframmatica (stomaco).\n\nPARENCHIMA E PLEURA: Campi polmonari discretamente espansi. Si osserva sfumato addensamento parenchimale a limiti mal definiti in sede basale destra, compatibile in prima ipotesi con focolaio broncopneumonico. Accentuazione diffusa della trama broncovasale perilare bilaterale. Modesto versamento pleurico bilaterale, più evidente a destra, con obliterazione del seno costo-frenico. Non falde di pneumotorace apprezzabili nei limiti della metodica supina.\n\nMEDIASTINO: Ombra cardio-mediastinica nei limiti volumetrici in relazione alla proiezione antero-posteriore. Non slargamento del peduncolo vascolare.\n\nCONCLUSIONI: Addensamento parenchimale basale destro compatibile con focolaio flogistico; modesto versamento pleurico bilaterale. Presidi regolarmente posizionati.`,
+  },
+  {
+    modality: 'RX',
+    exam: 'RX torace a letto (AP)',
+    indication: 'Rivalutazione radiologica in corso di terapia antibiotica.',
+    technique: 'Radiogramma toracico al letto in proiezione antero-posteriore, confrontato con il precedente.',
+    summary: 'Riduzione addensamento basale dx; quadro in miglioramento.',
+    fullReport: `CONFRONTO CON PRECEDENTE: Rispetto al controllo radiografico precedente, si apprezza apprezzabile riduzione di estensione e densità dell'addensamento parenchimale basale destro, con migliore areazione del campo polmonare inferiore omolaterale.\n\nPARENCHIMA E PLEURA: Non comparsa di nuovi focolai addensativi nei restanti campi polmonari. Sostanzialmente invariato il modesto versamento pleurico basale bilaterale. Non segni radiografici di pneumotorace.\n\nPRESIDI E MEDIASTINO: Invariata la posizione del tubo endotracheale, del CVC destro e del sondino naso-gastrico. Profilo cardio-mediastinico immodificato.\n\nCONCLUSIONI: Quadro radiologico toracico in netto miglioramento rispetto al precedente.`,
+  },
+  {
+    modality: 'RX',
+    exam: 'RX torace a letto (AP)',
+    indication: 'Peggioramento scambi respiratori e rialzo febbrile; sospetta VAP.',
+    technique: 'Radiogramma del torace al letto del paziente in decubito supino (AP), confrontato con controllo precedente.',
+    summary: 'Nuova opacità retrocardiaca sx: sospetta VAP.',
+    fullReport: `CONFRONTO CON PRECEDENTE: Rispetto al precedente esame, si rileva comparsa di nuova opacità parenchimale a carattere addensativo in sede basale retrocardiaca sinistra, con parziale mascheramento del profilo emidiaframmatico omolaterale.\n\nPARENCHIMA E PLEURA: Accentuazione della trama interstiziale perilare ed ilo-periferica bilateralmente, con lieve redistribuzione del circolo polmonare. Discreto versamento pleurico basale sinistro, stabile il versamento a destra. Non evidenti falde di pneumotorace.\n\nPRESIDI E MEDIASTINO: Presidi endovascolari ed endotracheali invariati. Ombra cardiaca ai limiti superiori della norma.\n\nCONCLUSIONI: Comparsa di addensamento basale retrocardiaco sinistro con versamento pleurico consensuale; quadro da correlare con i dati clinico-laboratoristici (sospetta polmonite associata a ventilatore).`,
+  },
+  {
+    modality: 'TC',
+    exam: 'TC torace senza mdc',
+    indication: 'Insufficienza respiratoria ipossiemica persistente; bilancio parenchimale e pleurico.',
+    technique: 'Esame eseguito con tecnica spirale volumetrica ad alta risoluzione del torace senza somministrazione di mezzo di contrasto e.v., con ricostruzioni multiplanari (MPR).',
+    summary: 'Consolidazioni declivi bilaterali (dx > sx); versamento pleurico.',
+    fullReport: `PARENCHIMA POLMONARE: Estese aree di consolidazione parenchimale in sede declive postero-basale bilaterale, più ampie a destra (segmenti basali del lobo inferiore), con presenza di broncogramma aereo nel contesto, riferibili a combinazione di componente atelettasica declive e flogistica. Diffuse aree a vetro smerigliato (ground-glass) nei lobi superiori e nel lobo medio. Non lesioni escavate né ascessi polmonari. Vie aeree principali pervie fino ai rami segmentari, con quota di secrezioni endoluminali nel bronco principale destro.\n\nPLEURA: Versamento pleurico bilaterale di grado moderato a destra (spessore max 3,2 cm) e lieve a sinistra (1,6 cm), privo di ispessimenti pleurici significativi. Non pneumotorace.\n\nMEDIASTINO: Non significative linfoadenomegalie ilo-mediastiniche con asse corto patologico. Non versamento pericardico. Aorta toracica di calibro regolare con lieve ateromasia calcifica.\n\nCONCLUSIONI: Consolidazioni parenchimali declivi bilaterali con broncogramma aereo (prevalenti a destra) e aree ground-glass diffuse; versamento pleurico bilaterale moderato a destra. Non pneumotorace né raccolte ascessuali.`,
+  },
+  {
+    modality: 'TC',
+    exam: 'TC addome con mdc',
+    indication: 'Ricerca focolaio settico addominale in paziente con indici di flogosi persistentemente elevati.',
+    technique: 'Acquisizione volumetrica addome completo in fase basale, arteriosa e portale dopo somministrazione e.v. di 110 mL di mdc iodato non ionico (350 mgI/mL).',
+    summary: 'Non raccolte né focolai settici endoaddominali.',
+    fullReport: `FEGATO E VIE BILIARI: Fegato di dimensioni regolari, a margini lisci e densità parenchimale omogenea, esente da lesioni focali o raccolte ascessuali. Vie biliari intra- ed extraepatiche non dilatate. Colecisti normodistesa, alitiasica, con pareti non ispessite e assenza di fluido pericolecistico.\n\nPANCREAS, MILZA, RENI: Pancreas di morfologia e impregnazione regolari, senza raccolte peripancreatiche. Milza omogenea, nei limiti. Reni in sede, normofunzionanti, con regolare eliminazione del mdc; non dilatazione delle cavità calico-pieliche né segni di pielonefrite focale. Surreni indenni.\n\nTRATTO GASTROINTESTINALE E PERITONEO: Anse intestinali non dilatate, con pareti regolarmente vascolarizzate; non segni di perforazione (assenza di aria libera endoperitoneale). Non raccolte fluide organizzate né ascessi in sede addominale o pelvica; minima falda fluida libera nel cavo di Douglas.\n\nVASI: Aorta addominale e vasi mesenterici pervi.\n\nCONCLUSIONI: Non evidenza di raccolte fluide, ascessi o altri focolai settici endoaddominali. Non aria libera né sofferenza ischemica intestinale.`,
+  },
+  {
+    modality: 'ECO',
+    exam: 'Ecografia torace',
+    indication: 'Valutazione quantitativa del versamento pleurico destro in vista di eventuale toracentesi.',
+    technique: 'Esame ecografico toracico eseguito al letto del paziente con sonda convex (3,5 MHz) e lineare (10 MHz) in scansioni intercostali anteriori, laterali e posteriori.',
+    summary: 'Versamento pleurico dx 3 cm non saccato; sindrome interstiziale.',
+    fullReport: `EMITORACE DESTRO: In sede basale postero-laterale si rileva versamento pleurico libero, anecogeno, privo di tralci fibrinici o concamerazioni, con distanza massima interpleurica di circa 3,0 cm (volume stimato ~450–500 mL). Parenchima polmonare adiacente parzialmente atelettasico con segni di consolidamento subpleurico.\n\nEMITORACE SINISTRO: Minima falda di versamento pleurico basale (< 1 cm), non drenabile. Diffusa presenza di linee B coalescenti nei campi medio-basali bilateralmente, compatibile con sindrome alveolo-interstiziale. Sliding pleurico conservato bilateralmente nei campi anteriori (assenza di pneumotorace).\n\nCONCLUSIONI: Versamento pleurico destro libero, anecogeno, di entità moderata (spessore max 3 cm), tecnicamente accessibile a toracentesi ecoguidata; sindrome interstiziale bilaterale.`,
+  },
+  {
+    modality: 'TC',
+    exam: 'TC encefalo senza mdc',
+    indication: 'Mancato risveglio alla sospensione della sedazione; esclusione eventi acuti.',
+    technique: 'Acquisizione volumetrica cranio-encefalica senza somministrazione di mezzo di contrasto e.v., ricostruzioni assiali e coronali per parenchima e osso.',
+    summary: 'Nessuna lesione emorragica o ischemica acuta.',
+    fullReport: `PARENCHIMA ENCEFALICO: Non si documentano raccolte ematiche acute intra- o extra-assiali in sede sovra- né sottotentoriale. Normale differenziazione cortico-sottocorticale; non aree ipodense riferibili con certezza a lesioni ischemiche acute nei limiti della metodica TC basale.\n\nSISTEMA VENTRICOLARE E CISTERNE: Sistema ventricolare in asse rispetto alla linea mediana, di morfologia e dimensioni regolari per età. Cisterne della base e solchi corticali ben rappresentati, senza segni di ipertensione endocranica né erniazioni.\n\nSTRUTTURE OSSEE E SENI: Teca cranica indenne. Lieve ispessimento mucoso dei seni mascellari; celle mastoidee normopneumatizzate.\n\nCONCLUSIONI: Esame TC encefalo privo di alterazioni acute emorragiche o espansive. Strutture mediane in asse.`,
+  },
 ];
-const RADIOLOGISTS = ['Dr. Bianchi', 'Dr.ssa Rossi', 'Dr. Verdi', 'Dr.ssa Neri'];
+const RADIOLOGISTS = ['Dr. M. Bianchi', 'Dr.ssa E. Rossi', 'Dr. L. Verdi', 'Dr.ssa C. Neri'];
 
 export function simulateRadiology(p: Patient): RadReport[] {
   const r = rng(seedOf(p.id + 'RIS'));
   const start = p.admitted && p.admitted <= todayISO ? p.admitted : todayISO;
   const span = Math.min(MAX_DAYS - 1, Math.round((new Date(todayISO + 'T12:00:00').getTime() - new Date(start + 'T12:00:00').getTime()) / 864e5));
   const reps: RadReport[] = [];
-  // RX all'ingresso, poi ogni 2-3 giorni; qualche TC/ECO
   let day = span;
   let i = 0;
   while (day >= 0) {
     const tpl = i === 0 ? RAD_TEMPLATES[0] : RAD_TEMPLATES[1 + Math.floor(r() * (RAD_TEMPLATES.length - 1))];
-    reps.push({ id: `${p.id}-rad-${i}`, date: addDays(todayISO, -day), status: 'refertato', radiologist: RADIOLOGISTS[Math.floor(r() * RADIOLOGISTS.length)], ...tpl });
+    const dt = addDays(todayISO, -day);
+    const hh = String(8 + Math.floor(r() * 11)).padStart(2, '0');
+    const mm = String(Math.floor(r() * 60)).padStart(2, '0');
+    reps.push({
+      id: `${p.id}-rad-${i}`,
+      accession: `RIS${dt.replace(/-/g, '').slice(2)}${String(100 + Math.floor(r() * 899))}`,
+      date: dt,
+      validatedAt: `${dt} ${hh}:${mm}`,
+      status: 'refertato',
+      radiologist: RADIOLOGISTS[Math.floor(r() * RADIOLOGISTS.length)],
+      ...tpl,
+    });
     day -= 2 + Math.floor(r() * 2);
     i++;
   }
-  // un esame odierno in attesa di referto
-  if (r() < 0.6) reps.push({ id: `${p.id}-rad-pend`, date: todayISO, modality: 'RX', exam: 'RX torace a letto (AP)', status: 'in attesa', radiologist: '', findings: '', conclusion: '' });
+  if (r() < 0.6) {
+    reps.push({
+      id: `${p.id}-rad-pend`,
+      accession: `RIS${todayISO.replace(/-/g, '').slice(2)}999`,
+      date: todayISO,
+      validatedAt: '',
+      modality: 'RX',
+      exam: 'RX torace a letto (AP)',
+      status: 'in attesa',
+      radiologist: '',
+      indication: 'Controllo giornaliero al letto.',
+      technique: '',
+      summary: 'Esame eseguito · in attesa di referto RIS',
+      fullReport: '',
+    });
+  }
   return reps.sort((a, b) => b.date.localeCompare(a.date));
 }
 
