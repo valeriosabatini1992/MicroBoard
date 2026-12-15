@@ -8,6 +8,9 @@ import { Pencil, Trash2, Pill, History, Clock, RotateCcw, Calculator, Plus, File
 import { generatePatientPdfReport } from '@/lib/pdfReport';
 import { LabResultsPanel } from './LabResultsPanel';
 import { RadiologyPanel } from './RadiologyPanel';
+import { LisMicroPanel } from './LisMicroPanel';
+import { SpecialExamsPanel } from './SpecialExamsPanel';
+import { isLisMicroBed, simulateLisMicro } from '@/lib/lisSim';
 
 const SHORT_CAT: Record<string, string> = {
   sig: '🔴 Infezione',
@@ -43,7 +46,7 @@ export const PatientDetailModal = () => {
   const [quickGenes, setQuickGenes] = useState<string[]>([]);
   const [confirmDeletePatient, setConfirmDeletePatient] = useState(false);
   const [showAbxHistory, setShowAbxHistory] = useState(true);
-  const [examTab, setExamTab] = useState<'lab' | 'micro' | 'rad'>('lab');
+  const [examTab, setExamTab] = useState<'lab' | 'special' | 'micro' | 'rad'>('lab');
 
   // Device Management State
   const [showAddDevice, setShowAddDevice] = useState(false);
@@ -588,16 +591,18 @@ export const PatientDetailModal = () => {
                     Report
                   </button>
 
-                  <button 
-                    type="button" 
-                    className="btn small primary p-btn-add"
-                    onClick={() => {
-                      document.dispatchEvent(new CustomEvent('open-sample-modal', { detail: { pid: currentPatient.id } }));
-                    }}
-                    title="Nuovo esame microbiologico"
-                  >
-                    + Esame
-                  </button>
+                  {!isLisMicroBed(currentPatient.bed) && (
+                    <button 
+                      type="button" 
+                      className="btn small primary p-btn-add"
+                      onClick={() => {
+                        document.dispatchEvent(new CustomEvent('open-sample-modal', { detail: { pid: currentPatient.id } }));
+                      }}
+                      title="Nuovo esame microbiologico"
+                    >
+                      + Esame
+                    </button>
+                  )}
 
                   <button 
                     type="button" 
@@ -1006,15 +1011,20 @@ export const PatientDetailModal = () => {
               {/* Main Body: Dense Single-Line Exam Records with Edit & Delete */}
               <div className="p-modal-body">
                 <div className="exam-tabs" role="tablist">
-                  {([['lab', 'Laboratorio'], ['micro', 'Microbiologia'], ['rad', 'Radiologia']] as const).map(([k, label]) => (
-                    <button key={k} type="button" role="tab" aria-selected={examTab === k} className={`exam-tab ${examTab === k ? 'active' : ''}`} onClick={() => setExamTab(k)}>
-                      {label}{k === 'micro' && ` (${ss.length})`}
-                    </button>
-                  ))}
+                  {([['lab', 'Laboratorio'], ['special', 'TDM & Speciali'], ['micro', 'Microbiologia'], ['rad', 'Radiologia']] as const).map(([k, label]) => {
+                    const microCount = isLisMicroBed(currentPatient.bed) ? simulateLisMicro(currentPatient).length : ss.length;
+                    return (
+                      <button key={k} type="button" role="tab" aria-selected={examTab === k} className={`exam-tab ${examTab === k ? 'active' : ''}`} onClick={() => setExamTab(k)}>
+                        {label}{k === 'micro' && ` (${microCount})`}
+                      </button>
+                    );
+                  })}
                 </div>
                 {examTab === 'lab' && <LabResultsPanel patient={currentPatient} />}
+                {examTab === 'special' && <SpecialExamsPanel patient={currentPatient} antibiotics={patientAbx} />}
                 {examTab === 'rad' && <RadiologyPanel patient={currentPatient} />}
-                {examTab === 'micro' && (<>
+                {examTab === 'micro' && isLisMicroBed(currentPatient.bed) && <LisMicroPanel patient={currentPatient} />}
+                {examTab === 'micro' && !isLisMicroBed(currentPatient.bed) && (<>
                 <div className="exam-table-bar">
                   <span style={{ fontWeight: 700, fontSize: '13px' }}>
                     Referti microbiologici ({ss.length}) <span className="lis-badge">LIS · simulazione</span>

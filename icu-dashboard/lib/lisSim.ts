@@ -136,3 +136,175 @@ export function simulateRadiology(p: Patient): RadReport[] {
   if (r() < 0.6) reps.push({ id: `${p.id}-rad-pend`, date: todayISO, modality: 'RX', exam: 'RX torace a letto (AP)', status: 'in attesa', radiologist: '', findings: '', conclusion: '' });
   return reps.sort((a, b) => b.date.localeCompare(a.date));
 }
+
+// ---- Microbiologia (LIS) ----
+import type { Sample, AntibioticTherapy } from './types';
+
+/** Letti per cui la microbiologia viene mostrata come flusso LIS simulato */
+export const LIS_MICRO_BEDS = ['1', '2', '3'];
+export const isLisMicroBed = (bed: number | string) => LIS_MICRO_BEDS.includes(String(bed));
+
+type MicroTpl = Partial<Sample> & { day: number; site: string; test: string };
+
+const MICRO_POOL: MicroTpl[][] = [
+  // sempre presenti: screening all'ingresso
+  [
+    { day: 0, site: 'Emocoltura', test: 'Colturale', result: 'neg', setsPos: 0, setsTot: 2, label: 'Emocoltura ingresso' },
+    { day: 0, site: 'Tampone rettale', test: 'Colturale', result: 'neg', label: 'Sorveglianza CRE' },
+    { day: 0, site: 'Tampone nasale', test: 'Colturale', result: 'neg', label: 'Sorveglianza MRSA' },
+  ],
+  // scenario A: VAP da Klebsiella KPC
+  [
+    { day: 4, site: 'BAL', test: 'PCR multiplex', result: 'pos', org: 'Klebsiella pneumoniae', resistanceGenes: ['KPC'], mdro: 'CRE (KPC)', label: 'Pannello polmonite' },
+    { day: 4, site: 'BAL', test: 'Colturale', result: 'pos', org: 'Klebsiella pneumoniae', cfu: 1e6, mdro: 'CRE (KPC)', resistanceGenes: ['KPC'], ab: 'Ceftazidime-avibactam S · Meropenem R · Colistina S · Amikacina S', proposal: { cat: 'sig', reason: 'Carica ≥10⁴ UFC/mL su BAL con quadro clinico-radiologico compatibile' } },
+    { day: 5, site: 'Tampone rettale', test: 'Colturale', result: 'pos', org: 'Klebsiella pneumoniae', mdro: 'CRE (KPC)', resistanceGenes: ['KPC'], proposal: { cat: 'col', reason: 'Isolamento da tampone di sorveglianza' }, label: 'Sorveglianza CRE' },
+  ],
+  // scenario B: batteriemia da S. aureus
+  [
+    { day: 2, site: 'Emocoltura', test: 'Colturale', result: 'pos', org: 'Staphylococcus aureus', setsPos: 2, setsTot: 2, mdro: '', ab: 'Oxacillina S · Cefazolina S · Vancomicina S (MIC 1)', bloodDrawSite: 'Periferico + CVC', proposal: { cat: 'sig', reason: 'S. aureus in emocoltura: sempre significativo' } },
+    { day: 2, site: 'Punta CVC', test: 'Colturale', result: 'pos', org: 'Staphylococcus aureus', cfu: 1e3, mdro: '', proposal: { cat: 'sig', reason: 'Stesso germe di emocoltura (≥15 UFC semiquantitativo)' } },
+    { day: 5, site: 'Emocoltura', test: 'Colturale', result: 'neg', setsPos: 0, setsTot: 2, label: 'Emocoltura di controllo' },
+  ],
+  // scenario C: contaminante + candiduria
+  [
+    { day: 3, site: 'Emocoltura', test: 'Colturale', result: 'pos', org: 'Staphylococcus epidermidis', setsPos: 1, setsTot: 2, mdro: '', proposal: { cat: 'col', reason: 'Stafilococco coagulasi-negativo in 1 set su 2: probabile contaminante' } },
+    { day: 3, site: 'Urine', test: 'Colturale', result: 'pos', org: 'Candida albicans', cfu: 1e4, mdro: '', proposal: { cat: 'col', reason: 'Candiduria in paziente con catetere vescicale' } },
+    { day: 6, site: 'Aspirato tracheale', test: 'Colturale', result: 'neg', label: 'Flora orofaringea commensale' },
+  ],
+];
+
+const MICRO_PENDING: MicroTpl[] = [
+  { day: 99, site: 'Emocoltura', test: 'Colturale', result: 'pending', label: 'In incubazione' },
+  { day: 99, site: 'BAL', test: 'Colturale', result: 'pending', label: 'In corso' },
+];
+
+const pad2 = (n: number) => String(n).padStart(2, '0');
+
+export function simulateLisMicro(p: Patient): Sample[] {
+  const r = rng(seedOf(p.id + 'MICRO'));
+  const start = p.admitted && p.admitted <= todayISO ? p.admitted : todayISO;
+  const span = Math.round((new Date(todayISO + 'T12:00:00').getTime() - new Date(start + 'T12:00:00').getTime()) / 864e5);
+  const bedIdx = Math.max(0, LIS_MICRO_BEDS.indexOf(String(p.bed)));
+  const tpls = [...MICRO_POOL[0], ...MICRO_POOL[1 + (bedIdx % 3)], MICRO_PENDING[Math.floor(r() * MICRO_PENDING.length)]];
+  return tpls.map((t, i) => {
+    const offset = t.day === 99 ? 0 : Math.max(0, span - t.day);
+    const date = addDays(todayISO, -Math.min(offset, span));
+    const hh = 6 + Math.floor(r() * 12), mm = Math.floor(r() * 60);
+    const recv = t.result === 'pending' ? date : addDays(date, t.result === 'pos' ? 2 : 1);
+    return {
+      id: `${p.id}-lis-${i}`, pid: p.id, date,
+      result: t.result ?? 'neg', site: t.site, test: t.test, org: t.org ?? '', label: t.label ?? '',
+      setsPos: t.setsPos ?? null, setsTot: t.setsTot ?? null, cfu: t.cfu ?? null, mdro: t.mdro ?? '',
+      ab: t.ab, bloodDrawSite: t.bloodDrawSite, resistanceGenes: t.resistanceGenes,
+      proposal: t.proposal ?? null, status: t.result === 'pos' ? 'pending' : 'none', cat: null,
+      by: 'LIS', at: '', note: '',
+      source: 'LIS', accession: `MB${date.replace(/-/g, '').slice(2)}${pad2(bedIdx + 1)}${pad2(i)}`,
+      receivedAt: `${recv > todayISO ? todayISO : recv}T${pad2(hh)}:${pad2(mm)}`,
+    } as Sample;
+  }).sort((a, b) => b.date.localeCompare(a.date));
+}
+
+/** Ricostruisce un messaggio HL7 v2.5 ORU^R01 di esempio per mostrare come arriva il dato */
+export function toHl7(s: Sample, p: Patient): string {
+  const ts = (s.receivedAt || s.date).replace(/[-:T]/g, '');
+  const dt = s.date.replace(/-/g, '');
+  const st = s.result === 'pending' ? 'P' : 'F';
+  const lines = [
+    `MSH|^~\\&|LIS|MICROBIOLOGIA|MICROBOARD|TI|${ts}||ORU^R01|${s.accession}|P|2.5`,
+    `PID|1||${p.code}^^^OSP^MR||PAZIENTE^${p.code}||${p.sex === 'F' ? 'F' : 'M'}`,
+    `PV1|1|I|TI^^${p.bed}`,
+    `OBR|1|${s.accession}||${s.test}^${s.test}|||${dt}|||||||${dt}|${s.site}|||||||${ts}|||${st}`,
+  ];
+  let n = 1;
+  if (s.result === 'pending') lines.push(`OBX|${n++}|ST|RES^Esito||In corso||||||P`);
+  else if (s.result === 'neg') lines.push(`OBX|${n++}|ST|RES^Esito||Negativo${s.label ? ' - ' + s.label : ''}||||||F`);
+  else {
+    lines.push(`OBX|${n++}|CE|ORG^Microrganismo||${s.org}||||||F`);
+    if (s.cfu) lines.push(`OBX|${n++}|NM|CFU^Carica||${s.cfu.toExponential(0)}|UFC/mL|||||F`);
+    if (s.setsTot) lines.push(`OBX|${n++}|ST|SETS^Set positivi||${s.setsPos}/${s.setsTot}||||||F`);
+    (s.resistanceGenes || []).forEach(g => lines.push(`OBX|${n++}|CE|GENE^Gene resistenza||${g}||||||F`));
+    (s.ab || '').split('·').map(x => x.trim()).filter(Boolean).forEach(x => {
+      const [drug, sir, ...rest] = x.split(' ');
+      lines.push(`OBX|${n++}|ST|AST^${drug}||${sir}${rest.length ? ' ' + rest.join(' ') : ''}||||||F`);
+    });
+  }
+  return lines.join('\n');
+}
+
+// ---- Esami speciali: TDM, marcatori fungini, sierologia/virologia ----
+export interface SpecialResult {
+  id: string;
+  group: 'TDM' | 'Marcatori fungini' | 'Sierologia e virologia' | 'Antigeni urinari';
+  date: string;
+  test: string;
+  value: string;
+  unit?: string;
+  ref: string;
+  interp: 'ok' | 'alto' | 'basso' | 'pos' | 'neg';
+  comment?: string;
+}
+
+const TDM_DRUGS: { match: RegExp; test: string; unit: string; lo: number; hi: number; ref: string }[] = [
+  { match: /vancomic/i, test: 'Vancomicina (valle)', unit: 'mg/L', lo: 15, hi: 20, ref: 'target 15–20' },
+  { match: /meropen/i, test: 'Meropenem (valle)', unit: 'mg/L', lo: 8, hi: 40, ref: 'target fT>MIC 100% (8–40)' },
+  { match: /linezol/i, test: 'Linezolid (valle)', unit: 'mg/L', lo: 2, hi: 7, ref: 'target 2–7' },
+  { match: /amikac/i, test: 'Amikacina (picco)', unit: 'mg/L', lo: 60, hi: 80, ref: 'target picco 60–80' },
+  { match: /teicopl/i, test: 'Teicoplanina (valle)', unit: 'mg/L', lo: 20, hi: 40, ref: 'target 20–40' },
+  { match: /voricon/i, test: 'Voriconazolo (valle)', unit: 'mg/L', lo: 1, hi: 5.5, ref: 'target 1–5.5' },
+  { match: /piperac|tazob/i, test: 'Piperacillina (steady state)', unit: 'mg/L', lo: 32, hi: 100, ref: 'target 32–100' },
+];
+
+export function simulateSpecial(p: Patient, abx: AntibioticTherapy[]): SpecialResult[] {
+  const r = rng(seedOf(p.id + 'SPECIAL'));
+  const start = p.admitted && p.admitted <= todayISO ? p.admitted : todayISO;
+  const span = Math.min(MAX_DAYS - 1, Math.round((new Date(todayISO + 'T12:00:00').getTime() - new Date(start + 'T12:00:00').getTime()) / 864e5));
+  const out: SpecialResult[] = [];
+  let k = 0;
+  const id = () => `${p.id}-sp-${k++}`;
+
+  // TDM per ogni antibiotico (attivo o recente) monitorabile; se nessuno, mostra un esempio di vancomicina
+  const drugs = abx.map(a => ({ a, d: TDM_DRUGS.find(d => d.match.test(a.drug)) })).filter(x => x.d);
+  const list = drugs.length ? drugs : [{ a: null, d: TDM_DRUGS[0] }];
+  for (const { a, d } of list) {
+    if (!d) continue;
+    const from = a ? Math.max(0, Math.round((new Date(todayISO + 'T12:00:00').getTime() - new Date(a.startDate + 'T12:00:00').getTime()) / 864e5) - 1) : Math.min(span, 4);
+    for (let day = Math.min(from, span); day >= 0; day -= 2) {
+      const v = d.lo * (0.6 + r() * 0.9);
+      const val = Number(v.toFixed(1));
+      out.push({ id: id(), group: 'TDM', date: addDays(todayISO, -day), test: d.test, value: String(val), unit: d.unit, ref: d.ref,
+        interp: val < d.lo ? 'basso' : val > d.hi ? 'alto' : 'ok',
+        comment: val < d.lo ? 'Sottodosaggio: valutare aumento dose' : val > d.hi ? 'Sovradosaggio: valutare riduzione / intervallo' : 'In range' });
+    }
+  }
+
+  // Marcatori fungini
+  for (let day = span; day >= 0; day -= 3 + Math.floor(r() * 2)) {
+    const bdg = Math.round(20 + r() * 160);
+    out.push({ id: id(), group: 'Marcatori fungini', date: addDays(todayISO, -day), test: '(1,3)-β-D-glucano', value: String(bdg), unit: 'pg/mL', ref: '< 80', interp: bdg >= 80 ? 'pos' : 'neg' });
+    const gm = Number((r() * 0.9).toFixed(2));
+    out.push({ id: id(), group: 'Marcatori fungini', date: addDays(todayISO, -day), test: 'Galattomannano siero', value: String(gm), unit: 'indice', ref: '< 0.5', interp: gm >= 0.5 ? 'pos' : 'neg' });
+  }
+
+  // Sierologia / virologia (una tantum all'ingresso + CMV seriale)
+  const d0 = addDays(todayISO, -span);
+  out.push(
+    { id: id(), group: 'Sierologia e virologia', date: d0, test: 'HIV Ab/Ag', value: 'Non reattivo', ref: 'Non reattivo', interp: 'neg' },
+    { id: id(), group: 'Sierologia e virologia', date: d0, test: 'HBsAg', value: 'Negativo', ref: 'Negativo', interp: 'neg' },
+    { id: id(), group: 'Sierologia e virologia', date: d0, test: 'Anti-HCV', value: 'Negativo', ref: 'Negativo', interp: 'neg' },
+    { id: id(), group: 'Sierologia e virologia', date: d0, test: 'CMV IgG / IgM', value: 'IgG pos / IgM neg', ref: '', interp: 'pos', comment: 'Pregressa infezione' },
+  );
+  for (let day = Math.min(span, 7); day >= 0; day -= 7) {
+    const cmv = r() < 0.5 ? 0 : Math.round(200 + r() * 3000);
+    out.push({ id: id(), group: 'Sierologia e virologia', date: addDays(todayISO, -day), test: 'CMV-DNA plasma', value: cmv ? String(cmv) : 'Non rilevato', unit: cmv ? 'UI/mL' : undefined, ref: 'Non rilevato', interp: cmv ? 'pos' : 'neg' });
+  }
+
+  // Antigeni urinari
+  out.push(
+    { id: id(), group: 'Antigeni urinari', date: d0, test: 'Ag urinario Legionella', value: 'Negativo', ref: 'Negativo', interp: 'neg' },
+    { id: id(), group: 'Antigeni urinari', date: d0, test: 'Ag urinario Pneumococco', value: r() < 0.3 ? 'Positivo' : 'Negativo', ref: 'Negativo', interp: 'neg' },
+  );
+  const last = out[out.length - 1];
+  if (last.value === 'Positivo') last.interp = 'pos';
+
+  return out.sort((a, b) => b.date.localeCompare(a.date));
+}

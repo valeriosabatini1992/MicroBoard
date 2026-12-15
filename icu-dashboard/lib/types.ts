@@ -31,6 +31,9 @@ export interface Sample {
   by: string;
   at: string;
   note: string;
+  source?: 'LIS' | 'manual';
+  accession?: string;   // n. accettazione LIS
+  receivedAt?: string;  // data/ora ricezione messaggio LIS (ISO)
 }
 
 export interface PatientDevice {
