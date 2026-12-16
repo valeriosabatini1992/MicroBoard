@@ -2750,3 +2750,9 @@ th {
 .ega-badge.ega-warn { background: #fef3c7; color: #b45309; }
 .ega-badge.ega-high { background: #ffedd5; color: #c2410c; }
 .ega-badge.ega-crit { background: #be123c; color: #fff; }
+
+/* ===== Tabella EGA trasposta (parametri in verticale, giorni/orari in orizzontale) ===== */
+.ega-matrix th.ega-day-th { text-align: center; background: #f1f5f9; color: #334155; font-size: 10.5px; padding: 2.5px 6px; border-bottom: 1px solid var(--line); }
+.ega-matrix th.ega-time-th { text-align: center; font-variant-numeric: tabular-nums; font-size: 10px; padding: 2px 6px; }
+.ega-matrix td:not(.lab-sticky) { font-variant-numeric: tabular-nums; }
+.ega-day-sep { border-left: 2px solid #cbd5e1 !important; }
