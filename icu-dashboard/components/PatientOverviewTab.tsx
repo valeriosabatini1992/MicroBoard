@@ -3,7 +3,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Pencil, Trash2, Plus, Check, X, Pill, History, CalendarClock } from 'lucide-react';
 import { Patient, Sample, AntibioticTherapy, PatientDevice, HandoverSbar } from '@/lib/types';
 import { fmtDMY, daysSince, todayISO, CLASSIC_DEVICES } from '@/lib/logic';
-import { simulateEga, simulateLabs } from '@/lib/lisSim';
+import { simulateEga, simulateLabs, getDemoNarrative } from '@/lib/lisSim';
 import { buildPatientTimeline, TimelineCategory } from '@/lib/timeline';
 
 type ExamTabKey = 'overview' | 'lab' | 'ega' | 'special' | 'micro' | 'rad';
@@ -47,14 +47,29 @@ export const PatientOverviewTab = ({
   onDeleteDevice,
   onJumpTab,
 }: Props) => {
+  const demoNarrative = useMemo(() => getDemoNarrative(patient, antibiotics), [patient, antibiotics]);
+  const effectivePmhx = patient.pmhx || demoNarrative?.pmhx || '';
+  const effectiveHpi = patient.hpi || demoNarrative?.hpi || '';
+  const effectiveSbar: HandoverSbar = useMemo(
+    () => ({
+      severity: patient.sbar?.severity || demoNarrative?.sbar.severity || 'osservare',
+      situation: patient.sbar?.situation || demoNarrative?.sbar.situation || '',
+      background: patient.sbar?.background || demoNarrative?.sbar.background || '',
+      assessment: patient.sbar?.assessment || demoNarrative?.sbar.assessment || '',
+      recommendation: patient.sbar?.recommendation || demoNarrative?.sbar.recommendation || '',
+      updatedAt: patient.sbar?.updatedAt || demoNarrative?.sbar.updatedAt,
+    }),
+    [patient.sbar, demoNarrative]
+  );
+
   // Anamnesi inline state
   const [editingHx, setEditingHx] = useState(false);
-  const [pmhxDraft, setPmhxDraft] = useState(patient.pmhx || '');
-  const [hpiDraft, setHpiDraft] = useState(patient.hpi || '');
+  const [pmhxDraft, setPmhxDraft] = useState(effectivePmhx);
+  const [hpiDraft, setHpiDraft] = useState(effectiveHpi);
 
   // SBAR inline state
   const [editingSbar, setEditingSbar] = useState(false);
-  const [sbarDraft, setSbarDraft] = useState<HandoverSbar>(patient.sbar || {});
+  const [sbarDraft, setSbarDraft] = useState<HandoverSbar>(effectiveSbar);
 
   // Presidi & Storico ABX & Evento manuale
   const [showAbxHistory, setShowAbxHistory] = useState(false);
@@ -67,14 +82,14 @@ export const PatientOverviewTab = ({
 
   // Sync drafts when switching patient
   useEffect(() => {
-    setPmhxDraft(patient.pmhx || '');
-    setHpiDraft(patient.hpi || '');
-    setSbarDraft(patient.sbar || {});
+    setPmhxDraft(effectivePmhx);
+    setHpiDraft(effectiveHpi);
+    setSbarDraft(effectiveSbar);
     setEditingHx(false);
     setEditingSbar(false);
     setShowAddDev(false);
     setShowAddEv(false);
-  }, [patient.id, patient.pmhx, patient.hpi, patient.sbar]);
+  }, [patient.id, effectivePmhx, effectiveHpi, effectiveSbar]);
 
   const activeAbx = useMemo(
     () => antibiotics.filter(a => a.status === 'active').sort((a, b) => b.startDate.localeCompare(a.startDate)),
@@ -126,7 +141,7 @@ export const PatientOverviewTab = ({
   };
 
   const setSeverity = (sev: NonNullable<HandoverSbar['severity']>) => {
-    const next: HandoverSbar = { ...(patient.sbar || {}), severity: sev, updatedAt: new Date().toISOString().slice(0, 16).replace('T', ' ') };
+    const next: HandoverSbar = { ...effectiveSbar, severity: sev, updatedAt: new Date().toISOString().slice(0, 16).replace('T', ' ') };
     setSbarDraft(prev => ({ ...prev, severity: sev }));
     onUpdatePatient(patient.id, { sbar: next });
   };
@@ -156,7 +171,7 @@ export const PatientOverviewTab = ({
     onUpdatePatient(patient.id, { clinicalEvents: next });
   };
 
-  const curSev = patient.sbar?.severity || 'osservare';
+  const curSev = effectiveSbar.severity || 'osservare';
 
   return (
     <div className="ov-grid">
@@ -175,7 +190,7 @@ export const PatientOverviewTab = ({
                 <button type="button" className="ov-action-btn primary" onClick={saveHx}>
                   <Check size={11} /> Salva
                 </button>
-                <button type="button" className="ov-action-btn" onClick={() => { setPmhxDraft(patient.pmhx || ''); setHpiDraft(patient.hpi || ''); setEditingHx(false); }}>
+                <button type="button" className="ov-action-btn" onClick={() => { setPmhxDraft(effectivePmhx); setHpiDraft(effectiveHpi); setEditingHx(false); }}>
                   <X size={11} />
                 </button>
               </div>
@@ -185,22 +200,22 @@ export const PatientOverviewTab = ({
           {!editingHx ? (
             <div className="ov-hx-view">
               <div className="ov-hx-block">
-                <span className="ov-field-lbl">PMHx (Remota)</span>
-                <p className={patient.pmhx ? '' : 'muted'}>
-                  {patient.pmhx || 'Nessuna anamnesi remota inserita. Clicca "Modifica" per aggiungere comorbilità e terapia domiciliare.'}
+                <span className="ov-field-lbl">Remota</span>
+                <p className={effectivePmhx ? '' : 'muted'}>
+                  {effectivePmhx || 'Nessuna anamnesi remota inserita. Clicca "Modifica" per aggiungere comorbilità e terapia domiciliare.'}
                 </p>
               </div>
               <div className="ov-hx-block">
-                <span className="ov-field-lbl">Anamnesi prossima / Motivo ricovero</span>
-                <p className={patient.hpi || patient.dx ? '' : 'muted'}>
-                  {patient.hpi || [patient.summary, patient.dx].filter(Boolean).join(' — ') || 'Non specificato.'}
+                <span className="ov-field-lbl">Prossima / Motivo ricovero</span>
+                <p className={effectiveHpi || patient.dx ? '' : 'muted'}>
+                  {effectiveHpi || [patient.summary, patient.dx].filter(Boolean).join(' — ') || 'Non specificato.'}
                 </p>
               </div>
             </div>
           ) : (
             <div className="ov-form">
               <label>
-                <span className="ov-field-lbl">PMHx (Anamnesi remota)</span>
+                <span className="ov-field-lbl">Remota</span>
                 <textarea
                   rows={2}
                   value={pmhxDraft}
@@ -209,7 +224,7 @@ export const PatientOverviewTab = ({
                 />
               </label>
               <label>
-                <span className="ov-field-lbl">Anamnesi prossima / Motivo ricovero</span>
+                <span className="ov-field-lbl">Prossima / Motivo ricovero</span>
                 <textarea
                   rows={2}
                   value={hpiDraft}
@@ -248,7 +263,7 @@ export const PatientOverviewTab = ({
                 <button type="button" className="ov-action-btn primary" onClick={saveSbar}>
                   <Check size={11} /> Salva
                 </button>
-                <button type="button" className="ov-action-btn" onClick={() => { setSbarDraft(patient.sbar || {}); setEditingSbar(false); }}>
+                <button type="button" className="ov-action-btn" onClick={() => { setSbarDraft(effectiveSbar); setEditingSbar(false); }}>
                   <X size={11} />
                 </button>
               </div>
@@ -267,8 +282,8 @@ export const PatientOverviewTab = ({
                 <div className="sbar-content">
                   <span className="ov-field-lbl">{title}</span>
                   {!editingSbar ? (
-                    <p className={patient.sbar?.[key] ? '' : 'muted'}>
-                      {patient.sbar?.[key] || placeholder}
+                    <p className={effectiveSbar[key] ? '' : 'muted'}>
+                      {effectiveSbar[key] || placeholder}
                     </p>
                   ) : (
                     <textarea
@@ -283,9 +298,9 @@ export const PatientOverviewTab = ({
             ))}
           </div>
 
-          {patient.sbar?.updatedAt && (
+          {effectiveSbar.updatedAt && (
             <div className="muted" style={{ fontSize: '10.5px', marginTop: 6, textAlign: 'right' }}>
-              Ultimo aggiornamento SBAR: {patient.sbar.updatedAt}
+              Ultimo aggiornamento SBAR: {effectiveSbar.updatedAt}{!patient.sbar?.updatedAt && demoNarrative ? ' · simulazione DEMO' : ''}
             </div>
           )}
         </section>

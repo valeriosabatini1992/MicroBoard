@@ -604,3 +604,129 @@ export function simulateEga(p: Patient): EgaSample[] {
 
   return out; // ordine cronologico crescente (comodo per il trend)
 }
+
+// ---- Anamnesi (Remota / Prossima) e SBAR realistiche per i pazienti DEMO (letti 1-5) ----
+import type { HandoverSbar } from './types';
+
+export interface DemoNarrative {
+  pmhx: string;
+  hpi: string;
+  sbar: HandoverSbar;
+}
+
+const DEMO_BEDS = ['1', '2', '3', '4', '5'];
+
+export function isDemoNarrativePatient(p: Patient): boolean {
+  return Boolean(p.isDemo) || DEMO_BEDS.includes(String(p.bed));
+}
+
+export function getDemoNarrative(p: Patient, abx: AntibioticTherapy[]): DemoNarrative | null {
+  if (!isDemoNarrativePatient(p)) return null;
+
+  const egas = simulateEga(p);
+  const lastEga = egas[egas.length - 1];
+  const labs = simulateLabs(p);
+  const lastOf = (k: string) => {
+    const arr = labs[k];
+    return arr?.[arr.length - 1]?.value;
+  };
+  const prevOf = (k: string) => {
+    const arr = labs[k];
+    return arr && arr.length >= 2 ? arr[arr.length - 2].value : undefined;
+  };
+
+  const pcr = lastOf('PCR');
+  const pcrPrev = prevOf('PCR');
+  const pct = lastOf('PCT');
+  const wbc = lastOf('WBC');
+  const crea = lastOf('CREA');
+  const hb = lastOf('HB');
+  const pf = lastEga?.pf;
+  const fio2 = lastEga?.fio2;
+  const lac = lastEga?.lac;
+  const ph = lastEga?.ph;
+
+  const pcrTrend =
+    pcr !== undefined && pcrPrev !== undefined
+      ? pcr < pcrPrev * 0.92
+        ? 'in calo'
+        : pcr > pcrPrev * 1.08
+        ? 'in rialzo'
+        : 'stazionaria'
+      : '';
+
+  const abxNames = abx.filter(a => a.status === 'active').map(a => a.drug);
+  const abxStr = abxNames.length ? abxNames.join(' + ') : 'terapia antibiotica empirica/mirata in corso';
+  const rads = simulateRadiology(p).filter(r => r.status === 'refertato');
+  const lastRad = rads[0];
+  const microLis = isLisMicroBed(p.bed) ? simulateLisMicro(p).filter(s => s.result === 'pos') : [];
+  const mainOrg = microLis[0] ? `${microLis[0].org} su ${microLis[0].site}${microLis[0].mdro ? ` (${microLis[0].mdro})` : ''}` : '';
+
+  const text = `${p.summary} ${p.dx}`.toLowerCase();
+  const severity: HandoverSbar['severity'] =
+    (pf !== undefined && pf < 180) || (lac !== undefined && lac >= 3.5)
+      ? 'instabile'
+      : (pf !== undefined && pf < 280) || (pcr !== undefined && pcr > 10)
+      ? 'osservare'
+      : 'stabile';
+
+  // Scenari clinici coerenti per diagnosi / letto
+  if (text.includes('meningit')) {
+    return {
+      pmhx: 'Ipertensione arteriosa in terapia con ACE-inibitore, otite media cronica ricorrente, ex-fumatore (20 pack-years). Allergia nota a penicilline (rash cutaneo). Autonomia basale completa (Barthel 100).',
+      hpi: `Accesso in PS per febbre elevata (39.4 °C), cefalea nucale e rapido decadimento neurologico (GCS 9). TC encefalo basale negativa per lesioni acute; rachicentesi con liquor torbido (pleiocitosi neutrofila, ipoglicorrachia). Ricoverato in TI per protezione vie aeree e terapia mirata.`,
+      sbar: {
+        severity,
+        situation: `Paziente ${p.age}${p.sex}, ${p.airway ? `in ${p.airway}` : 'respiro spontaneo con O₂-terapia'}, emodinamica stabile senza amine. Ultimo EGA: P/F ${pf} (FiO₂ ${fio2}%), pH ${ph?.toFixed(2)}, lattati ${lac?.toFixed(1)} mmol/L.`,
+        background: `Ricoverato per meningite pneumococcica. In corso ${abxStr}.${mainOrg ? ` Dal LIS segnalata positività per ${mainOrg}.` : ''}${lastRad ? ` Ultimo imaging (${lastRad.exam}): ${lastRad.summary}` : ''}`,
+        assessment: `Indici di flogosi: PCR ${pcr} mg/dL (${pcrTrend}), PCT ${pct} ng/mL, WBC ${wbc}×10³/µL. Funzione renale: Crea ${crea} mg/dL, Hb ${hb} g/dL. Quadro neurologico da rivalutare a finestra di sedazione.`,
+        recommendation: `1) Finestra di sedazione al mattino per valutazione GCS e focalità.\n2) Verificare TDM antibiotico e adeguare posologia su filtrato renale.\n3) Se rialzo febbrile o peggioramento P/F (< 200), eseguire nuovo BAL e rivalutare copertura su KPC.`,
+        updatedAt: `${todayISO} 08:00`,
+      },
+    };
+  }
+
+  if (text.includes('encefalit')) {
+    return {
+      pmhx: 'Tiroidite di Hashimoto in terapia con levotiroxina, dislipidemia in statina. Non diabete né cardiopatia nota. Nessuna allergia farmacologica riferita.',
+      hpi: `Comparsa progressiva di stato confusionale, afasia e crisi comiziali subentranti precedute da febbricola. EEG con rallentamento focale temporale; liquor con linfocitosi e iperproteinorrachia. Trasferito in TI per monitoraggio neurologico e gestione vie aeree.`,
+      sbar: {
+        severity,
+        situation: `Stato neurologico stazionario con controllo delle crisi in profilassi antiepilettica. Scambi respiratori: P/F ${pf} (FiO₂ ${fio2}%), pH ${ph?.toFixed(2)}, lattati ${lac?.toFixed(1)} mmol/L.`,
+        background: `Encefalite acuta in trattamento (${abxStr}).${mainOrg ? ` Riscontro LIS di ${mainOrg} — già avviata gestione mirata.` : ''}${lastRad ? ` Ultimo RIS (${lastRad.exam}): ${lastRad.summary}` : ''}`,
+        assessment: `Flogosi sistemica: PCR ${pcr} mg/dL (${pcrTrend}), WBC ${wbc}×10³/µL, Crea ${crea} mg/dL, Hb ${hb} g/dL. Attenzione a sovrainfezioni nosocomiali correlate ai presidi.`,
+        recommendation: `1) Controllo EEG di rivalutazione e dosaggio livelli antiepilettici.\n2) Rivalutare necessità di mantenimento CVC/presidi invasivi.\n3) Se ricomparsa clonie o desaturazione, bolo benzodiazepina + EGA urgente.`,
+        updatedAt: `${todayISO} 08:00`,
+      },
+    };
+  }
+
+  if (text.includes('vap') || text.includes('polmonit') || text.includes('pseudomonas')) {
+    return {
+      pmhx: 'BPCO moderata (GOLD II) in terapia inalatoria LABA/LAMA, ipertensione arteriosa, diabete mellito tipo 2 in metformina, pregressa cardiopatia ischemica con stenting coronarico (2021).',
+      hpi: `Ricoverato per insufficienza respiratoria acuta ipossiemica con necessità di IOT e ventilazione meccanica invasiva. Nel decorso comparsa di secrezioni purulente, peggioramento scambi e addensamento polmonare compatibile con VAP.`,
+      sbar: {
+        severity,
+        situation: `Ventilazione meccanica protettiva (${p.airway || 'IOT'}), FiO₂ ${fio2}%, P/F ${pf} mmHg, pH ${ph?.toFixed(2)}, lattati ${lac?.toFixed(1)} mmol/L. Secrezioni tracheali moderate.`,
+        background: `VAP in corso di ${abxStr}.${mainOrg ? ` LIS: ${mainOrg}.` : ''}${lastRad ? ` Ultimo RIS (${lastRad.exam}): ${lastRad.summary}` : ''}`,
+        assessment: `Andamento flogosi: PCR ${pcr} mg/dL (${pcrTrend}), PCT ${pct} ng/mL, WBC ${wbc}×10³/µL; Crea ${crea} mg/dL, Hb ${hb} g/dL. Monitorare tolleranza allo svezzamento respiratorio.`,
+        recommendation: `1) Trial di respiro spontaneo (SBT) se P/F stabile > 250 con FiO₂ ≤ 40%.\n2) Controllare bilancio idrico negativo e fisioterapia respiratoria.\n3) Se febbre > 38.5 °C o lattati > 2.5, ripetere emocolture e rivalutare de-escalation/escalation.`,
+        updatedAt: `${todayISO} 08:00`,
+      },
+    };
+  }
+
+  // Default (es. post-op DCP / chirurgia maggiore / sepsi addominale)
+  return {
+    pmhx: 'Ipertensione arteriosa, cardiopatia ipertensiva con FE conservata (58%), pregressa colecistectomia. Neoformazione cefalo-pancreatica/addominale sottoposta a chirurgia maggiore.',
+    hpi: `Decorso post-operatorio in Terapia Intensiva dopo intervento chirurgico addominale maggiore. Monitoraggio emodinamico, gestione bilancio idroelettrolitico e sorveglianza infettivologica per colonizzazione/rischio sepsi.`,
+    sbar: {
+      severity,
+      situation: `Emodinamica compensata, diuresi conservata. Scambi respiratori: P/F ${pf} (FiO₂ ${fio2}%), pH ${ph?.toFixed(2)}, lattati ${lac?.toFixed(1)} mmol/L.`,
+      background: `Post-operatorio complesso in ${abxStr}.${mainOrg ? ` LIS: ${mainOrg}.` : ''}${lastRad ? ` Ultimo RIS (${lastRad.exam}): ${lastRad.summary}` : ''}`,
+      assessment: `Esami odierni: Hb ${hb} g/dL, WBC ${wbc}×10³/µL, PCR ${pcr} mg/dL (${pcrTrend}), Crea ${crea} mg/dL. Addome trattabile, drenaggi da monitorare per qualità e quantità.`,
+      recommendation: `1) Controllo drenaggi addominali e bilancio entrate/uscite a fine turno.\n2) Valutare ripresa nutrizione enterale trofica e profilassi antitrombotica.\n3) Se Hb < 7.5 g/dL o instabilità emodinamica, trasfusione 1 U EC + rivalutazione chirurgica.`,
+      updatedAt: `${todayISO} 08:00`,
+    },
+  };
+}
