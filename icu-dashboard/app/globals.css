@@ -2731,3 +2731,22 @@ th {
 .ris-doc-meta { font-size: 11.5px; color: #334155; background: #f8fafc; padding: 5px 8px; border-radius: 5px; margin-bottom: 8px; display: flex; flex-direction: column; gap: 2px; }
 .ris-doc-body p { margin: 0 0 7px; }
 .ris-doc-body p:last-child { margin-bottom: 0; font-weight: 500; }
+
+/* ===== Tab EGA (Emogasanalisi seriali & trend P/F) ===== */
+.ega-trend-box { border: 1px solid var(--line); border-radius: 7px; background: var(--panel); padding: 6px 10px 4px; margin-bottom: 6px; }
+.ega-trend-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; margin-bottom: 4px; }
+.ega-trend-summary { display: flex; align-items: center; gap: 6px; font-size: 11.5px; flex-wrap: wrap; }
+.ega-trend-svg { width: 100%; height: 118px; display: block; }
+.ega-row-latest td { background: #f0f9ff; }
+.ega-latest-dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: #0284c7; margin-left: 5px; vertical-align: middle; }
+.ega-val { font-variant-numeric: tabular-nums; }
+.ega-val.ega-ok { color: #15803d; font-weight: 700; }
+.ega-val.ega-warn { color: #b45309; font-weight: 700; }
+.ega-val.ega-low { color: #1d4ed8; font-weight: 700; }
+.ega-val.ega-high { color: #c2410c; font-weight: 700; }
+.ega-val.ega-crit { background: #be123c; color: #fff; font-weight: 700; padding: 0 4px; border-radius: 4px; }
+.ega-badge { font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 9px; }
+.ega-badge.ega-ok { background: #dcfce7; color: #15803d; }
+.ega-badge.ega-warn { background: #fef3c7; color: #b45309; }
+.ega-badge.ega-high { background: #ffedd5; color: #c2410c; }
+.ega-badge.ega-crit { background: #be123c; color: #fff; }

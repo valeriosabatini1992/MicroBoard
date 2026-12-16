@@ -7,6 +7,7 @@ import { Chip } from './DashboardComponents';
 import { Pencil, Trash2, Pill, History, Clock, RotateCcw, Calculator, Plus, FileDown } from 'lucide-react';
 import { generatePatientPdfReport } from '@/lib/pdfReport';
 import { LabResultsPanel } from './LabResultsPanel';
+import { EgaPanel } from './EgaPanel';
 import { RadiologyPanel } from './RadiologyPanel';
 import { LisMicroPanel } from './LisMicroPanel';
 import { SpecialExamsPanel } from './SpecialExamsPanel';
@@ -46,7 +47,7 @@ export const PatientDetailModal = () => {
   const [quickGenes, setQuickGenes] = useState<string[]>([]);
   const [confirmDeletePatient, setConfirmDeletePatient] = useState(false);
   const [showAbxHistory, setShowAbxHistory] = useState(false);
-  const [examTab, setExamTab] = useState<'lab' | 'special' | 'micro' | 'rad'>('lab');
+  const [examTab, setExamTab] = useState<'lab' | 'ega' | 'special' | 'micro' | 'rad'>('lab');
 
   // Device Management State
   const [showAddDevice, setShowAddDevice] = useState(false);
@@ -1011,7 +1012,7 @@ export const PatientDetailModal = () => {
               {/* Main Body: Dense Single-Line Exam Records with Edit & Delete */}
               <div className="p-modal-body">
                 <div className="exam-tabs" role="tablist">
-                  {([['lab', 'Laboratorio'], ['special', 'Infettivologia Lab'], ['micro', 'Microbiologia'], ['rad', 'Radiologia']] as const).map(([k, label]) => {
+                  {([['lab', 'Laboratorio'], ['ega', 'EGA'], ['special', 'Infettivologia Lab'], ['micro', 'Microbiologia'], ['rad', 'Radiologia']] as const).map(([k, label]) => {
                     const microCount = isLisMicroBed(currentPatient.bed) ? simulateLisMicro(currentPatient).length : ss.length;
                     return (
                       <button key={k} type="button" role="tab" aria-selected={examTab === k} className={`exam-tab ${examTab === k ? 'active' : ''}`} onClick={() => setExamTab(k)}>
@@ -1021,6 +1022,7 @@ export const PatientDetailModal = () => {
                   })}
                 </div>
                 {examTab === 'lab' && <LabResultsPanel patient={currentPatient} antibiotics={patientAbx} />}
+                {examTab === 'ega' && <EgaPanel patient={currentPatient} />}
                 {examTab === 'special' && <SpecialExamsPanel patient={currentPatient} />}
                 {examTab === 'rad' && <RadiologyPanel patient={currentPatient} />}
                 {examTab === 'micro' && isLisMicroBed(currentPatient.bed) && <LisMicroPanel patient={currentPatient} />}

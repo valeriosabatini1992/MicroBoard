@@ -47,10 +47,6 @@ export const LAB_PANELS: LabPanel[] = [
     { code: 'AST', name: 'AST', unit: 'U/L', low: 5, high: 40, base: 55, vol: 0.2, dec: 0 },
     { code: 'ALT', name: 'ALT', unit: 'U/L', low: 5, high: 41, base: 48, vol: 0.2, dec: 0 },
   ]},
-  { id: 'ega', name: 'Emogasanalisi', params: [
-    { code: 'LAC', name: 'Lattati', unit: 'mmol/L', low: 0.5, high: 2, base: 3.2, vol: 0.2, dec: 1, critHigh: 4 },
-    { code: 'PH', name: 'pH', unit: '', low: 7.35, high: 7.45, base: 7.32, vol: 0.004, dec: 2, critLow: 7.2, critHigh: 7.6 },
-  ]},
 ];
 
 export interface LabPoint { date: string; value: number; }
@@ -519,4 +515,92 @@ export function simulateInfectiousLab(p: Patient): InfectiousLabResult[] {
   );
 
   return out.sort((a, b) => b.date.localeCompare(a.date));
+}
+
+// ---- Emogasanalisi (EGA) seriali giornalieri ----
+export interface EgaSample {
+  id: string;
+  date: string;       // YYYY-MM-DD
+  time: string;       // HH:MM
+  datetime: string;   // YYYY-MM-DDTHH:MM
+  type: 'Art' | 'Ven';
+  fio2: number;       // es. 40 (%)
+  pf: number;         // PaO2 / (FiO2/100)
+  ph: number;
+  pco2: number;       // mmHg
+  po2: number;        // mmHg
+  hco3: number;       // mmol/L
+  be: number;         // mmol/L
+  lac: number;        // mmol/L
+  k: number;          // mmol/L
+  glu: number;        // mg/dL
+  hb: number;         // g/dL
+}
+
+const EGA_SLOTS = ['06:15', '11:30', '16:45', '21:30'];
+
+export function simulateEga(p: Patient): EgaSample[] {
+  const r = rng(seedOf(p.id + 'EGA'));
+  const start = p.admitted && p.admitted <= todayISO ? p.admitted : todayISO;
+  const span = Math.min(9, Math.round((new Date(todayISO + 'T12:00:00').getTime() - new Date(start + 'T12:00:00').getTime()) / 864e5));
+
+  // traiettoria clinica di base per il paziente
+  const worsening = r() < 0.28;
+  let pf = 130 + r() * 140;      // es. 130–270 mmHg
+  let fio2 = pf < 180 ? 60 : pf < 240 ? 50 : 40;
+  let ph = 7.28 + r() * 0.14;
+  let pco2 = 34 + r() * 18;
+  let be = -6 + r() * 8;
+  let lac = 1.0 + r() * 3.2;
+  let k = 3.6 + r() * 1.3;
+  let glu = 105 + r() * 85;
+  let hb = 8.4 + r() * 3.4;
+
+  const out: EgaSample[] = [];
+  let idx = 0;
+
+  for (let day = span; day >= 0; day--) {
+    const dt = addDays(todayISO, -day);
+    // Oggi mostriamo 3 prelievi (fino al pomeriggio), negli altri giorni 3 o 4
+    const count = day === 0 ? 3 : (r() < 0.55 ? 4 : 3);
+    const slots = EGA_SLOTS.slice(0, count);
+    for (const time of slots) {
+      // evoluzione graduale tra un prelievo e l'altro
+      const pfDrift = worsening ? -4 : 6;
+      pf = Math.max(70, Math.min(460, pf + pfDrift + (r() - 0.5) * 26));
+      fio2 = pf < 130 ? 70 : pf < 180 ? 60 : pf < 240 ? 50 : pf < 310 ? 40 : 30;
+      const po2 = Math.max(52, Math.round(pf * (fio2 / 100)));
+      const calcPf = Math.round(po2 / (fio2 / 100));
+
+      ph = Math.max(7.12, Math.min(7.56, ph + (7.40 - ph) * (worsening ? 0.04 : 0.14) + (r() - 0.5) * 0.04));
+      pco2 = Math.max(24, Math.min(72, pco2 + (40 - pco2) * 0.1 + (r() - 0.5) * 5));
+      be = Math.max(-14, Math.min(10, be + (0 - be) * (worsening ? 0.02 : 0.12) + (r() - 0.5) * 1.8));
+      const hco3 = Math.max(10, Math.min(38, 24 + be * 0.85 + (pco2 - 40) * 0.1));
+      lac = Math.max(0.5, Math.min(9.5, lac + (worsening ? 0.12 : -0.18) + (r() - 0.5) * 0.6));
+      k = Math.max(2.7, Math.min(6.4, k + (4.1 - k) * 0.15 + (r() - 0.5) * 0.4));
+      glu = Math.max(65, Math.min(280, glu + (130 - glu) * 0.12 + (r() - 0.5) * 28));
+      hb = Math.max(6.8, Math.min(15.5, hb + (r() - 0.5) * 0.4));
+
+      out.push({
+        id: `${p.id}-ega-${idx++}`,
+        date: dt,
+        time,
+        datetime: `${dt}T${time}`,
+        type: 'Art',
+        fio2,
+        pf: calcPf,
+        ph: Number(ph.toFixed(2)),
+        pco2: Number(pco2.toFixed(1)),
+        po2,
+        hco3: Number(hco3.toFixed(1)),
+        be: Number(be.toFixed(1)),
+        lac: Number(lac.toFixed(1)),
+        k: Number(k.toFixed(1)),
+        glu: Math.round(glu),
+        hb: Number(hb.toFixed(1)),
+      });
+    }
+  }
+
+  return out; // ordine cronologico crescente (comodo per il trend)
 }
