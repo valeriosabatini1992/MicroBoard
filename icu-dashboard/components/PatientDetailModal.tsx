@@ -11,7 +11,8 @@ import { EgaPanel } from './EgaPanel';
 import { RadiologyPanel } from './RadiologyPanel';
 import { LisMicroPanel } from './LisMicroPanel';
 import { SpecialExamsPanel } from './SpecialExamsPanel';
-import { isLisMicroBed, simulateLisMicro, simulateEga, simulateLabs } from '@/lib/lisSim';
+import { PatientOverviewTab } from './PatientOverviewTab';
+import { isLisMicroBed, simulateLisMicro } from '@/lib/lisSim';
 
 const SHORT_CAT: Record<string, string> = {
   sig: '🔴 Infezione',
@@ -47,7 +48,11 @@ export const PatientDetailModal = () => {
   const [quickGenes, setQuickGenes] = useState<string[]>([]);
   const [confirmDeletePatient, setConfirmDeletePatient] = useState(false);
   const [showAbxHistory, setShowAbxHistory] = useState(false);
-  const [examTab, setExamTab] = useState<'lab' | 'ega' | 'special' | 'micro' | 'rad'>('lab');
+  const [examTab, setExamTab] = useState<'overview' | 'lab' | 'ega' | 'special' | 'micro' | 'rad'>('overview');
+
+  useEffect(() => {
+    setExamTab('overview');
+  }, [ui.pid]);
 
   // Device Management State
   const [showAddDevice, setShowAddDevice] = useState(false);
@@ -1009,65 +1014,17 @@ export const PatientDetailModal = () => {
                 </div>
               </div>
 
-              {/* Main Body: Snapshot Clinico rapido + Tab Esami */}
+              {/* Main Body: Tab Riepilogo (default) + Tab Esami */}
               <div className="p-modal-body">
-                {(() => {
-                  const egas = simulateEga(currentPatient);
-                  const lastEga = egas[egas.length - 1];
-                  const labs = simulateLabs(currentPatient);
-                  const lastOf = (k: string) => { const arr = labs[k]; return arr?.[arr.length - 1]?.value; };
-                  const pcr = lastOf('PCR');
-                  const wbc = lastOf('WBC');
-                  const crea = lastOf('CREA');
-                  const hb = lastOf('HB');
-                  return (
-                    <div className="clin-snapshot-bar" aria-label="Snapshot clinico rapido">
-                      <span className="snap-label">ULTIMI VALORI</span>
-                      {lastEga && (
-                        <>
-                          <button type="button" className="snap-chip" onClick={() => setExamTab('ega')} title="Vai a EGA">
-                            <span className="snap-k">P/F</span>
-                            <strong className={lastEga.pf < 150 ? 'snap-crit' : lastEga.pf < 300 ? 'snap-warn' : 'snap-ok'}>{lastEga.pf}</strong>
-                          </button>
-                          <button type="button" className="snap-chip" onClick={() => setExamTab('ega')} title="Vai a EGA">
-                            <span className="snap-k">Lattati</span>
-                            <strong className={lastEga.lac >= 4 ? 'snap-crit' : lastEga.lac > 2 ? 'snap-warn' : ''}>{lastEga.lac.toFixed(1)}</strong>
-                          </button>
-                          <button type="button" className="snap-chip" onClick={() => setExamTab('ega')} title="Vai a EGA">
-                            <span className="snap-k">pH</span>
-                            <strong className={lastEga.ph < 7.30 || lastEga.ph > 7.50 ? 'snap-warn' : ''}>{lastEga.ph.toFixed(2)}</strong>
-                          </button>
-                        </>
-                      )}
-                      {pcr !== undefined && (
-                        <button type="button" className="snap-chip" onClick={() => setExamTab('lab')} title="Vai a Laboratorio">
-                          <span className="snap-k">PCR</span>
-                          <strong className={pcr > 10 ? 'snap-warn' : ''}>{pcr}</strong>
-                        </button>
-                      )}
-                      {wbc !== undefined && (
-                        <button type="button" className="snap-chip" onClick={() => setExamTab('lab')} title="Vai a Laboratorio">
-                          <span className="snap-k">WBC</span>
-                          <strong className={wbc > 12 || wbc < 4 ? 'snap-warn' : ''}>{wbc}</strong>
-                        </button>
-                      )}
-                      {hb !== undefined && (
-                        <button type="button" className="snap-chip" onClick={() => setExamTab('lab')} title="Vai a Laboratorio">
-                          <span className="snap-k">Hb</span>
-                          <strong className={hb < 8 ? 'snap-crit' : hb < 10 ? 'snap-warn' : ''}>{hb}</strong>
-                        </button>
-                      )}
-                      {crea !== undefined && (
-                        <button type="button" className="snap-chip" onClick={() => setExamTab('lab')} title="Vai a Laboratorio">
-                          <span className="snap-k">Crea</span>
-                          <strong className={crea > 2 ? 'snap-warn' : ''}>{crea}</strong>
-                        </button>
-                      )}
-                    </div>
-                  );
-                })()}
                 <div className="exam-tabs" role="tablist">
-                  {([['lab', 'Laboratorio'], ['ega', 'EGA'], ['special', 'Infettivologia Lab'], ['micro', 'Microbiologia'], ['rad', 'Radiologia']] as const).map(([k, label]) => {
+                  {([
+                    ['overview', 'Riepilogo'],
+                    ['lab', 'Laboratorio'],
+                    ['ega', 'EGA'],
+                    ['special', 'Infettivologia Lab'],
+                    ['micro', 'Microbiologia'],
+                    ['rad', 'Radiologia'],
+                  ] as const).map(([k, label]) => {
                     const microCount = isLisMicroBed(currentPatient.bed) ? simulateLisMicro(currentPatient).length : ss.length;
                     return (
                       <button key={k} type="button" role="tab" aria-selected={examTab === k} className={`exam-tab ${examTab === k ? 'active' : ''}`} onClick={() => setExamTab(k)}>
@@ -1076,6 +1033,19 @@ export const PatientDetailModal = () => {
                     );
                   })}
                 </div>
+                {examTab === 'overview' && (
+                  <PatientOverviewTab
+                    patient={currentPatient}
+                    samples={ss}
+                    antibiotics={patientAbx}
+                    devices={patientDevices}
+                    onUpdatePatient={updatePatient}
+                    onDeleteAntibiotic={deleteAntibiotic}
+                    onAddDevice={addDevice}
+                    onDeleteDevice={deleteDevice}
+                    onJumpTab={setExamTab}
+                  />
+                )}
                 {examTab === 'lab' && <LabResultsPanel patient={currentPatient} antibiotics={patientAbx} />}
                 {examTab === 'ega' && <EgaPanel patient={currentPatient} />}
                 {examTab === 'special' && <SpecialExamsPanel patient={currentPatient} />}

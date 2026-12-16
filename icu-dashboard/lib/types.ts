@@ -46,6 +46,22 @@ export interface PatientDevice {
   note?: string;
 }
 
+export interface HandoverSbar {
+  situation?: string;
+  background?: string;
+  assessment?: string;
+  recommendation?: string;
+  severity?: 'stabile' | 'osservare' | 'instabile';
+  updatedAt?: string;
+}
+
+export interface ManualClinicalEvent {
+  id: string;
+  date: string; // YYYY-MM-DD
+  title: string;
+  kind?: 'proc' | 'clin' | 'img';
+}
+
 export interface Patient {
   id: string;
   bed: number | string; // string used for non-numeric beds, e.g. "9bis"
@@ -65,6 +81,10 @@ export interface Patient {
   saps2?: number | null;
   airway?: 'IOT' | 'TRK' | null;
   allergies?: string | null;
+  pmhx?: string;
+  hpi?: string;
+  sbar?: HandoverSbar;
+  clinicalEvents?: ManualClinicalEvent[];
 }
 
 export interface AntibioticTherapy {

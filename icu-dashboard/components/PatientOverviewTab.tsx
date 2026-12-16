@@ -1,0 +1,530 @@
+'use client';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Pencil, Trash2, Plus, Check, X, Pill, History, CalendarClock } from 'lucide-react';
+import { Patient, Sample, AntibioticTherapy, PatientDevice, HandoverSbar } from '@/lib/types';
+import { fmtDMY, daysSince, todayISO, CLASSIC_DEVICES } from '@/lib/logic';
+import { simulateEga, simulateLabs } from '@/lib/lisSim';
+import { buildPatientTimeline, TimelineCategory } from '@/lib/timeline';
+
+type ExamTabKey = 'overview' | 'lab' | 'ega' | 'special' | 'micro' | 'rad';
+
+interface Props {
+  patient: Patient;
+  samples: Sample[];
+  antibiotics: AntibioticTherapy[];
+  devices: PatientDevice[];
+  onUpdatePatient: (pid: string, patch: Partial<Patient>) => void;
+  onDeleteAntibiotic: (id: string) => void;
+  onAddDevice: (d: Omit<PatientDevice, 'id'>) => void;
+  onDeleteDevice: (id: string) => void;
+  onJumpTab: (tab: ExamTabKey) => void;
+}
+
+const CAT_DOT: Record<TimelineCategory, string> = {
+  admit: '#0f172a',
+  micro: '#be123c',
+  abx: '#15803d',
+  device: '#0369a1',
+  iso: '#0f766e',
+  img: '#7c3aed',
+  manual: '#d97706',
+};
+
+const SEV_META: Record<NonNullable<HandoverSbar['severity']>, { label: string; cls: string }> = {
+  stabile: { label: 'Stabile', cls: 'sev-ok' },
+  osservare: { label: 'Da osservare', cls: 'sev-warn' },
+  instabile: { label: 'Instabile', cls: 'sev-crit' },
+};
+
+export const PatientOverviewTab = ({
+  patient,
+  samples,
+  antibiotics,
+  devices,
+  onUpdatePatient,
+  onDeleteAntibiotic,
+  onAddDevice,
+  onDeleteDevice,
+  onJumpTab,
+}: Props) => {
+  // Anamnesi inline state
+  const [editingHx, setEditingHx] = useState(false);
+  const [pmhxDraft, setPmhxDraft] = useState(patient.pmhx || '');
+  const [hpiDraft, setHpiDraft] = useState(patient.hpi || '');
+
+  // SBAR inline state
+  const [editingSbar, setEditingSbar] = useState(false);
+  const [sbarDraft, setSbarDraft] = useState<HandoverSbar>(patient.sbar || {});
+
+  // Presidi & Storico ABX & Evento manuale
+  const [showAbxHistory, setShowAbxHistory] = useState(false);
+  const [showAddDev, setShowAddDev] = useState(false);
+  const [devType, setDevType] = useState('');
+  const [devDate, setDevDate] = useState(todayISO);
+  const [showAddEv, setShowAddEv] = useState(false);
+  const [evTitle, setEvTitle] = useState('');
+  const [evDate, setEvDate] = useState(todayISO);
+
+  // Sync drafts when switching patient
+  useEffect(() => {
+    setPmhxDraft(patient.pmhx || '');
+    setHpiDraft(patient.hpi || '');
+    setSbarDraft(patient.sbar || {});
+    setEditingHx(false);
+    setEditingSbar(false);
+    setShowAddDev(false);
+    setShowAddEv(false);
+  }, [patient.id, patient.pmhx, patient.hpi, patient.sbar]);
+
+  const activeAbx = useMemo(
+    () => antibiotics.filter(a => a.status === 'active').sort((a, b) => b.startDate.localeCompare(a.startDate)),
+    [antibiotics]
+  );
+  const pastAbx = useMemo(
+    () => antibiotics.filter(a => a.status !== 'active').sort((a, b) => (b.endDate || b.startDate).localeCompare(a.endDate || a.startDate)),
+    [antibiotics]
+  );
+  const activeDevices = useMemo(
+    () => devices.filter(d => !d.removalDate).sort((a, b) => b.insertionDate.localeCompare(a.insertionDate)),
+    [devices]
+  );
+
+  const timeline = useMemo(
+    () => buildPatientTimeline(patient, samples, antibiotics, devices),
+    [patient, samples, antibiotics, devices]
+  );
+
+  const egas = useMemo(() => simulateEga(patient), [patient]);
+  const lastEga = egas[egas.length - 1];
+  const labs = useMemo(() => simulateLabs(patient), [patient]);
+  const lastLab = (k: string) => {
+    const arr = labs[k];
+    return arr?.[arr.length - 1]?.value;
+  };
+  const pcr = lastLab('PCR');
+  const wbc = lastLab('WBC');
+  const hb = lastLab('HB');
+  const crea = lastLab('CREA');
+
+  const saveHx = () => {
+    onUpdatePatient(patient.id, { pmhx: pmhxDraft.trim(), hpi: hpiDraft.trim() });
+    setEditingHx(false);
+  };
+
+  const saveSbar = () => {
+    onUpdatePatient(patient.id, {
+      sbar: {
+        ...sbarDraft,
+        situation: sbarDraft.situation?.trim() || '',
+        background: sbarDraft.background?.trim() || '',
+        assessment: sbarDraft.assessment?.trim() || '',
+        recommendation: sbarDraft.recommendation?.trim() || '',
+        updatedAt: new Date().toISOString().slice(0, 16).replace('T', ' '),
+      },
+    });
+    setEditingSbar(false);
+  };
+
+  const setSeverity = (sev: NonNullable<HandoverSbar['severity']>) => {
+    const next: HandoverSbar = { ...(patient.sbar || {}), severity: sev, updatedAt: new Date().toISOString().slice(0, 16).replace('T', ' ') };
+    setSbarDraft(prev => ({ ...prev, severity: sev }));
+    onUpdatePatient(patient.id, { sbar: next });
+  };
+
+  const handleAddDeviceSubmit = () => {
+    if (!devType.trim()) return;
+    onAddDevice({ pid: patient.id, type: devType.trim(), insertionDate: devDate });
+    setDevType('');
+    setDevDate(todayISO);
+    setShowAddDev(false);
+  };
+
+  const handleAddEventSubmit = () => {
+    if (!evTitle.trim()) return;
+    const next = [
+      ...(patient.clinicalEvents || []),
+      { id: `ev-${Date.now()}`, date: evDate, title: evTitle.trim(), kind: 'clin' as const },
+    ];
+    onUpdatePatient(patient.id, { clinicalEvents: next });
+    setEvTitle('');
+    setEvDate(todayISO);
+    setShowAddEv(false);
+  };
+
+  const handleDeleteManualEvent = (manualId: string) => {
+    const next = (patient.clinicalEvents || []).filter(e => e.id !== manualId);
+    onUpdatePatient(patient.id, { clinicalEvents: next });
+  };
+
+  const curSev = patient.sbar?.severity || 'osservare';
+
+  return (
+    <div className="ov-grid">
+      {/* COLONNA SINISTRA: Anamnesi + Consegna SBAR */}
+      <div className="ov-col">
+        {/* Card Anamnesi (PMHx & Prossima) */}
+        <section className="ov-card">
+          <div className="ov-card-head">
+            <h3>Anamnesi</h3>
+            {!editingHx ? (
+              <button type="button" className="ov-action-btn" onClick={() => setEditingHx(true)}>
+                <Pencil size={11} /> Modifica
+              </button>
+            ) : (
+              <div style={{ display: 'flex', gap: 4 }}>
+                <button type="button" className="ov-action-btn primary" onClick={saveHx}>
+                  <Check size={11} /> Salva
+                </button>
+                <button type="button" className="ov-action-btn" onClick={() => { setPmhxDraft(patient.pmhx || ''); setHpiDraft(patient.hpi || ''); setEditingHx(false); }}>
+                  <X size={11} />
+                </button>
+              </div>
+            )}
+          </div>
+
+          {!editingHx ? (
+            <div className="ov-hx-view">
+              <div className="ov-hx-block">
+                <span className="ov-field-lbl">PMHx (Remota)</span>
+                <p className={patient.pmhx ? '' : 'muted'}>
+                  {patient.pmhx || 'Nessuna anamnesi remota inserita. Clicca "Modifica" per aggiungere comorbilità e terapia domiciliare.'}
+                </p>
+              </div>
+              <div className="ov-hx-block">
+                <span className="ov-field-lbl">Anamnesi prossima / Motivo ricovero</span>
+                <p className={patient.hpi || patient.dx ? '' : 'muted'}>
+                  {patient.hpi || [patient.summary, patient.dx].filter(Boolean).join(' — ') || 'Non specificato.'}
+                </p>
+              </div>
+            </div>
+          ) : (
+            <div className="ov-form">
+              <label>
+                <span className="ov-field-lbl">PMHx (Anamnesi remota)</span>
+                <textarea
+                  rows={2}
+                  value={pmhxDraft}
+                  onChange={e => setPmhxDraft(e.target.value)}
+                  placeholder="Es. Ipertensione arteriosa, BPCO GOLD II, DM tipo 2 in terapia con metformina, FA parossistica in DOAC..."
+                />
+              </label>
+              <label>
+                <span className="ov-field-lbl">Anamnesi prossima / Motivo ricovero</span>
+                <textarea
+                  rows={2}
+                  value={hpiDraft}
+                  onChange={e => setHpiDraft(e.target.value)}
+                  placeholder="Es. Accesso in PS per insufficienza respiratoria ipossiemica, trasferito in TI per IOT e ventilazione protettiva..."
+                />
+              </label>
+            </div>
+          )}
+        </section>
+
+        {/* Card Consegna SBAR */}
+        <section className="ov-card">
+          <div className="ov-card-head">
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <h3>Consegna SBAR</h3>
+              <div className="ov-sev-group" role="group" aria-label="Stato clinico">
+                {(['stabile', 'osservare', 'instabile'] as const).map(k => (
+                  <button
+                    key={k}
+                    type="button"
+                    className={`ov-sev-btn ${SEV_META[k].cls} ${curSev === k ? 'active' : ''}`}
+                    onClick={() => setSeverity(k)}
+                  >
+                    {SEV_META[k].label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            {!editingSbar ? (
+              <button type="button" className="ov-action-btn" onClick={() => setEditingSbar(true)}>
+                <Pencil size={11} /> Modifica SBAR
+              </button>
+            ) : (
+              <div style={{ display: 'flex', gap: 4 }}>
+                <button type="button" className="ov-action-btn primary" onClick={saveSbar}>
+                  <Check size={11} /> Salva
+                </button>
+                <button type="button" className="ov-action-btn" onClick={() => { setSbarDraft(patient.sbar || {}); setEditingSbar(false); }}>
+                  <X size={11} />
+                </button>
+              </div>
+            )}
+          </div>
+
+          <div className="sbar-grid">
+            {([
+              ['situation', 'S', 'Situazione', 'Quadro clinico attuale (ventilazione, emodinamica, sedazione, diuresi)...'],
+              ['background', 'B', 'Background', 'Decorso recente, interventi, risposte alle terapie degli ultimi giorni...'],
+              ['assessment', 'A', 'Assessment', 'Valutazione clinica e problemi attivi prioritari...'],
+              ['recommendation', 'R', 'Recommendation', 'Piano del turno, esami/consulenze da fare, "se succede X → fai Y"...'],
+            ] as const).map(([key, letter, title, placeholder]) => (
+              <div key={key} className="sbar-row">
+                <div className={`sbar-letter sbar-${letter.toLowerCase()}`}>{letter}</div>
+                <div className="sbar-content">
+                  <span className="ov-field-lbl">{title}</span>
+                  {!editingSbar ? (
+                    <p className={patient.sbar?.[key] ? '' : 'muted'}>
+                      {patient.sbar?.[key] || placeholder}
+                    </p>
+                  ) : (
+                    <textarea
+                      rows={2}
+                      value={sbarDraft[key] || ''}
+                      onChange={e => setSbarDraft(prev => ({ ...prev, [key]: e.target.value }))}
+                      placeholder={placeholder}
+                    />
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+
+          {patient.sbar?.updatedAt && (
+            <div className="muted" style={{ fontSize: '10.5px', marginTop: 6, textAlign: 'right' }}>
+              Ultimo aggiornamento SBAR: {patient.sbar.updatedAt}
+            </div>
+          )}
+        </section>
+      </div>
+
+      {/* COLONNA DESTRA: Valori chiave + Terapia + Presidi + Timeline */}
+      <div className="ov-col">
+        {/* Card Valori chiave */}
+        <section className="ov-card">
+          <div className="ov-card-head">
+            <h3>Valori chiave (ultimi)</h3>
+            <span className="muted" style={{ fontSize: '10.5px' }}>Clicca per aprire la tab</span>
+          </div>
+          <div className="ov-kpi-grid">
+            {lastEga && (
+              <>
+                <button type="button" className="ov-kpi" onClick={() => onJumpTab('ega')}>
+                  <span className="ov-kpi-k">P/F</span>
+                  <strong className={lastEga.pf < 150 ? 'snap-crit' : lastEga.pf < 300 ? 'snap-warn' : 'snap-ok'}>{lastEga.pf}</strong>
+                  <span className="ov-kpi-u">FiO₂ {lastEga.fio2}%</span>
+                </button>
+                <button type="button" className="ov-kpi" onClick={() => onJumpTab('ega')}>
+                  <span className="ov-kpi-k">Lattati</span>
+                  <strong className={lastEga.lac >= 4 ? 'snap-crit' : lastEga.lac > 2 ? 'snap-warn' : ''}>{lastEga.lac.toFixed(1)}</strong>
+                  <span className="ov-kpi-u">mmol/L</span>
+                </button>
+                <button type="button" className="ov-kpi" onClick={() => onJumpTab('ega')}>
+                  <span className="ov-kpi-k">pH</span>
+                  <strong className={lastEga.ph < 7.30 || lastEga.ph > 7.50 ? 'snap-warn' : ''}>{lastEga.ph.toFixed(2)}</strong>
+                  <span className="ov-kpi-u">{lastEga.time}</span>
+                </button>
+              </>
+            )}
+            {pcr !== undefined && (
+              <button type="button" className="ov-kpi" onClick={() => onJumpTab('lab')}>
+                <span className="ov-kpi-k">PCR</span>
+                <strong className={pcr > 10 ? 'snap-warn' : ''}>{pcr}</strong>
+                <span className="ov-kpi-u">mg/dL</span>
+              </button>
+            )}
+            {wbc !== undefined && (
+              <button type="button" className="ov-kpi" onClick={() => onJumpTab('lab')}>
+                <span className="ov-kpi-k">WBC</span>
+                <strong className={wbc > 12 || wbc < 4 ? 'snap-warn' : ''}>{wbc}</strong>
+                <span className="ov-kpi-u">10³/µL</span>
+              </button>
+            )}
+            {hb !== undefined && (
+              <button type="button" className="ov-kpi" onClick={() => onJumpTab('lab')}>
+                <span className="ov-kpi-k">Hb</span>
+                <strong className={hb < 8 ? 'snap-crit' : hb < 10 ? 'snap-warn' : ''}>{hb}</strong>
+                <span className="ov-kpi-u">g/dL</span>
+              </button>
+            )}
+            {crea !== undefined && (
+              <button type="button" className="ov-kpi" onClick={() => onJumpTab('lab')}>
+                <span className="ov-kpi-k">Crea</span>
+                <strong className={crea > 2 ? 'snap-warn' : ''}>{crea}</strong>
+                <span className="ov-kpi-u">mg/dL</span>
+              </button>
+            )}
+          </div>
+        </section>
+
+        {/* Card Terapia Antibiotica + Presidi */}
+        <section className="ov-card">
+          <div className="ov-card-head">
+            <h3 style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+              <Pill size={13} color="#0f766e" /> Terapia antibiotica ({activeAbx.length})
+            </h3>
+            <div style={{ display: 'flex', gap: 5 }}>
+              {pastAbx.length > 0 && (
+                <button type="button" className="ov-action-btn" onClick={() => setShowAbxHistory(v => !v)}>
+                  <History size={11} /> Storico ({pastAbx.length})
+                </button>
+              )}
+              <button
+                type="button"
+                className="ov-action-btn primary"
+                onClick={() => document.dispatchEvent(new CustomEvent('open-abx-modal', { detail: { pid: patient.id } }))}
+              >
+                <Plus size={11} /> Farmaco
+              </button>
+            </div>
+          </div>
+
+          {activeAbx.length > 0 ? (
+            <div className="abx-cards-grid">
+              {activeAbx.map(a => {
+                const days = daysSince(a.startDate) + 1;
+                return (
+                  <div key={a.id} className="abx-card active">
+                    <div className="abx-card-main">
+                      <div className="abx-card-title">
+                        <strong className="abx-drug-name">{a.drug}</strong>
+                        <span className="abx-dosage">{a.dosage}</span>
+                        <span className="abx-route-pill">{a.route || 'EV'}</span>
+                      </div>
+                      <div className="abx-meta-line">
+                        <span className="abx-days-text">gg {days}</span>
+                        {a.indication && <span className="abx-focus-text">· {a.indication}</span>}
+                      </div>
+                    </div>
+                    <div className="abx-card-actions">
+                      <button
+                        type="button"
+                        className="lis-mini-btn col"
+                        onClick={() => document.dispatchEvent(new CustomEvent('open-stop-abx-modal', { detail: { antibiotic: a } }))}
+                      >
+                        Sospendi
+                      </button>
+                      <button
+                        type="button"
+                        className="btn-icon"
+                        onClick={() => document.dispatchEvent(new CustomEvent('open-abx-modal', { detail: { pid: patient.id, antibiotic: a } }))}
+                        title="Modifica"
+                      >
+                        <Pencil size={12} />
+                      </button>
+                      <button
+                        type="button"
+                        className="btn-icon danger"
+                        onClick={() => { if (confirm(`Eliminare ${a.drug}?`)) onDeleteAntibiotic(a.id); }}
+                        title="Elimina"
+                      >
+                        <Trash2 size={12} />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="muted" style={{ fontSize: '12px', padding: '4px 0' }}>Nessuna terapia antibiotica attiva.</div>
+          )}
+
+          {showAbxHistory && pastAbx.length > 0 && (
+            <div className="abx-cards-grid" style={{ marginTop: 6 }}>
+              {pastAbx.map(a => (
+                <div key={a.id} className="abx-card history">
+                  <div className="abx-card-main">
+                    <strong className="abx-drug-name" style={{ textDecoration: 'line-through', color: '#64748b' }}>{a.drug}</strong>
+                    <span className="muted" style={{ fontSize: '11px' }}>
+                      {fmtDMY(a.startDate)} → {a.endDate ? fmtDMY(a.endDate) : '?'}
+                      {a.stopReason ? ` · ${a.stopReason}` : ''}
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* Presidi in situ */}
+          <div className="ov-devices-sub">
+            <div className="ov-card-head" style={{ marginBottom: 4 }}>
+              <span className="ov-field-lbl">Presidi in situ ({activeDevices.length})</span>
+              <button type="button" className="ov-action-btn" onClick={() => setShowAddDev(v => !v)}>
+                <Plus size={11} /> Presidio
+              </button>
+            </div>
+            <div className="ov-dev-pills">
+              {activeDevices.map(d => (
+                <span key={d.id} className="ov-dev-pill">
+                  <strong>{d.type}</strong>
+                  <span className="muted">{fmtDMY(d.insertionDate).slice(0, 5)} (gg {daysSince(d.insertionDate) + 1})</span>
+                  <button
+                    type="button"
+                    className="ov-dev-x"
+                    onClick={() => { if (confirm(`Rimuovere ${d.type}?`)) onDeleteDevice(d.id); }}
+                    title="Rimuovi presidio"
+                  >
+                    ×
+                  </button>
+                </span>
+              ))}
+              {activeDevices.length === 0 && <span className="muted" style={{ fontSize: '11.5px' }}>Nessun presidio registrato.</span>}
+            </div>
+            {showAddDev && (
+              <div className="ov-inline-add">
+                <select value={devType} onChange={e => setDevType(e.target.value)}>
+                  <option value="">Seleziona presidio...</option>
+                  {CLASSIC_DEVICES.map(d => <option key={d} value={d}>{d}</option>)}
+                </select>
+                <input type="date" value={devDate} onChange={e => setDevDate(e.target.value)} />
+                <button type="button" className="ov-action-btn primary" onClick={handleAddDeviceSubmit}>Aggiungi</button>
+              </div>
+            )}
+          </div>
+        </section>
+
+        {/* Card Timeline eventi rilevanti */}
+        <section className="ov-card">
+          <div className="ov-card-head">
+            <h3 style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+              <CalendarClock size={13} color="#0369a1" /> Timeline eventi rilevanti ({timeline.length})
+            </h3>
+            <button type="button" className="ov-action-btn" onClick={() => setShowAddEv(v => !v)}>
+              <Plus size={11} /> Evento
+            </button>
+          </div>
+
+          {showAddEv && (
+            <div className="ov-inline-add" style={{ marginBottom: 8 }}>
+              <input type="date" value={evDate} onChange={e => setEvDate(e.target.value)} />
+              <input
+                type="text"
+                placeholder="Es. Tracheostomia, Avvio CRRT, Broncoscopia..."
+                value={evTitle}
+                onChange={e => setEvTitle(e.target.value)}
+                style={{ flex: 1 }}
+              />
+              <button type="button" className="ov-action-btn primary" onClick={handleAddEventSubmit}>Aggiungi</button>
+            </div>
+          )}
+
+          <div className="tl-list">
+            {timeline.slice(0, 14).map(ev => (
+              <div key={ev.id} className="tl-item">
+                <span className="tl-date font-mono">{fmtDMY(ev.date).slice(0, 5)}</span>
+                <span className="tl-dot" style={{ background: CAT_DOT[ev.category] }} />
+                <div className="tl-body">
+                  <strong className={ev.major ? 'tl-major' : ''}>{ev.title}</strong>
+                  {ev.detail && <span className="muted"> — {ev.detail}</span>}
+                </div>
+                {ev.manualId && (
+                  <button
+                    type="button"
+                    className="ov-dev-x"
+                    onClick={() => handleDeleteManualEvent(ev.manualId!)}
+                    title="Elimina evento"
+                  >
+                    ×
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+        </section>
+      </div>
+    </div>
+  );
+};
