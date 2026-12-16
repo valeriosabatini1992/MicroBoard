@@ -1,6 +1,6 @@
 'use client';
 import React, { useState } from 'react';
-import { LayoutDashboard, Map as MapIcon, Microscope, ClipboardList } from 'lucide-react';
+import { LayoutDashboard, Map as MapIcon, Microscope, ClipboardList, Search, Clock } from 'lucide-react';
 import { DashboardProvider, useDashboard } from '@/lib/store';
 import { BedBoard } from '@/components/BedBoard';
 import { WardMap } from '@/components/WardMap';
@@ -124,14 +124,33 @@ const ConsegnePlaceholder = () => {
   );
 };
 
+const getShiftLabel = () => {
+  const h = new Date().getHours();
+  if (h >= 7 && h < 14) return 'Turno Mattina';
+  if (h >= 14 && h < 20) return 'Turno Pomeriggio';
+  return 'Turno Notte';
+};
+
 const DashboardContent = () => {
-  const { db, ui } = useDashboard();
+  const { db, ui, setPid } = useDashboard();
+  const [quickQuery, setQuickQuery] = useState('');
   const activeTab: NavId =
     ui.tab === 'queue' || ui.tab === 'mdro'
       ? 'micro'
       : (NAV_ITEMS.some(n => n.id === ui.tab) ? (ui.tab as NavId) : 'map');
 
   const currentLabel = NAV_ITEMS.find(n => n.id === activeTab)?.label ?? 'Piantina di reparto';
+  const q = quickQuery.trim().toLowerCase();
+  const matches = q
+    ? db.patients.filter(p =>
+        `letto ${p.bed}`.includes(q) ||
+        `l${p.bed}` === q ||
+        String(p.bed) === q ||
+        p.code.toLowerCase().includes(q) ||
+        p.summary.toLowerCase().includes(q) ||
+        p.dx.toLowerCase().includes(q)
+      ).slice(0, 6)
+    : [];
 
   return (
     <div className="app-shell">
@@ -142,6 +161,36 @@ const DashboardContent = () => {
             <h1 className="topbar-title">{currentLabel}</h1>
           </div>
           <div className="topbar-right">
+            <div className="topbar-search-wrap">
+              <Search size={13} className="topbar-search-ico" />
+              <input
+                type="search"
+                className="topbar-search"
+                placeholder="Cerca letto o paziente..."
+                value={quickQuery}
+                onChange={e => setQuickQuery(e.target.value)}
+              />
+              {matches.length > 0 && (
+                <div className="topbar-search-drop">
+                  {matches.map(p => (
+                    <button
+                      key={p.id}
+                      type="button"
+                      className="topbar-search-hit"
+                      onClick={() => {
+                        setPid(p.id);
+                        setQuickQuery('');
+                      }}
+                    >
+                      <strong>L{p.bed}</strong>
+                      <span>{p.code}</span>
+                      <span className="muted">{p.summary}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+            <span className="topbar-shift"><Clock size={12} /> {getShiftLabel()}</span>
             <span className="topbar-pill">{db.patients.length}/{BEDS} letti</span>
             <span className="topbar-date">{fmtDMY(todayISO)}</span>
           </div>
