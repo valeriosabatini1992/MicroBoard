@@ -1,5 +1,6 @@
 'use client';
-import React, { useRef } from 'react';
+import React, { useState } from 'react';
+import { LayoutDashboard, Map as MapIcon, Microscope, ClipboardList } from 'lucide-react';
 import { DashboardProvider, useDashboard } from '@/lib/store';
 import { BedBoard } from '@/components/BedBoard';
 import { WardMap } from '@/components/WardMap';
@@ -8,160 +9,152 @@ import { MdroList } from '@/components/MdroList';
 import { PatientDetailModal } from '@/components/PatientDetailModal';
 import { Modals } from '@/components/Modals';
 import { Saps2CalculatorModal } from '@/components/Saps2CalculatorModal';
-import { AuthGate, logoutApp } from '@/components/AuthGate';
-import { isPendingCulture } from '@/lib/logic';
+import { AuthGate } from '@/components/AuthGate';
+import { BEDS, isPendingCulture, todayISO, fmtDMY } from '@/lib/logic';
 
-const Header = () => {
-  const { db, syncStatus, setOperator, exportData, importData, resetDemoData } = useDashboard();
-  const fileInputRef = useRef<HTMLInputElement>(null);
+type NavId = 'beds' | 'map' | 'micro' | 'consegne';
 
-  const handleImport = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    const reader = new FileReader();
-    reader.onload = () => {
-      try {
-        const d = JSON.parse(reader.result as string);
-        if (!Array.isArray(d.patients) || !Array.isArray(d.samples)) throw new Error('formato');
-        d.operator = d.operator || '';
-        importData(d);
-      } catch (err) {
-        alert('File non valido: usa un file esportato da questa app.');
-      }
-      if (fileInputRef.current) fileInputRef.current.value = '';
-    };
-    reader.readAsText(file);
-  };
+const NAV_ITEMS: { id: NavId; label: string; icon: React.ComponentType<{ size?: number }> }[] = [
+  { id: 'beds', label: 'Dashboard', icon: LayoutDashboard },
+  { id: 'map', label: 'Piantina di reparto', icon: MapIcon },
+  { id: 'micro', label: 'Microbiologia', icon: Microscope },
+  { id: 'consegne', label: 'Consegne', icon: ClipboardList },
+];
 
-  const getSyncBadge = () => {
-    switch (syncStatus) {
-      case 'synced':
-        return (
-          <span className="sync-status" title="Sincronizzato in tempo reale su Firebase con tutti i dispositivi">
-            🟢 Online (Firebase)
-          </span>
-        );
-      case 'saving':
-        return (
-          <span className="sync-status" style={{ background: '#fef3c7', color: '#92400e', borderColor: '#fde68a' }} title="Salvataggio sul cloud in corso...">
-            🟡 Salvataggio...
-          </span>
-        );
-      case 'error':
-        return (
-          <span className="sync-status" style={{ background: '#fee2e2', color: '#991b1b', borderColor: '#fecaca' }} title="Errore di sincronizzazione online. Controlla le regole Firestore.">
-            ⚠️ Errore Cloud
-          </span>
-        );
-      default:
-        return (
-          <span className="sync-status">
-            ⚪ Offline
-          </span>
-        );
-    }
-  };
+const Sidebar = () => {
+  const { db, ui, syncStatus, setTab } = useDashboard();
+  const occupied = db.patients.length;
+  const activeNav: NavId =
+    ui.tab === 'queue' || ui.tab === 'mdro'
+      ? 'micro'
+      : (NAV_ITEMS.some(n => n.id === ui.tab) ? (ui.tab as NavId) : 'map');
+
+  const syncDot =
+    syncStatus === 'synced' ? '#2dd4bf' : syncStatus === 'saving' ? '#f59e0b' : syncStatus === 'error' ? '#f43f5e' : '#94a3b8';
+  const syncText =
+    syncStatus === 'synced' ? 'Online · Sync attivo' : syncStatus === 'saving' ? 'Salvataggio...' : syncStatus === 'error' ? 'Errore cloud' : 'Offline';
 
   return (
-    <header className="top">
-      <div className="brand-block">
-        <span className="brand-eyebrow">TERAPIA INTENSIVA · RADAR INFETTIVOLOGICO</span>
-        <h1>Micro<span className="brand-grad">Board</span></h1>
+    <aside className="app-sidebar" aria-label="Navigazione principale">
+      <div className="sb-brand">
+        <span className="sb-eyebrow">TERAPIA INTENSIVA</span>
+        <div className="sb-logo">
+          Micro<span className="sb-logo-grad">Board</span>
+        </div>
       </div>
-      {/* Barra strumenti nascosta su richiesta (sync, operatore, nuovo esame, esporta/importa, demo, esci)
-      <div className="tools">
-        {getSyncBadge()}
-        <label>Operatore 
-          <input 
-            type="text" 
-            placeholder="Il tuo nome" 
-            autoComplete="off"
-            value={db.operator}
-            onChange={(e) => setOperator(e.target.value)}
-          />
-        </label>
-        <button className="btn primary" type="button" onClick={() => document.dispatchEvent(new CustomEvent('open-sample-modal'))}>
-          + Nuovo esame
-        </button>
-        <button className="btn" type="button" onClick={exportData} title="Scarica backup JSON">Esporta</button>
-        <button className="btn" type="button" onClick={() => fileInputRef.current?.click()} title="Carica backup JSON">Importa</button>
-        <button className="btn" type="button" onClick={resetDemoData} title="Ripristina i 5 letti di prova iniziali su Firebase">
-          Ripristina 5 Letti demo
-        </button>
-        <button className="btn" type="button" onClick={logoutApp} title="Esci dalla sessione protetta">
-          Esci 🔒
-        </button>
-        <input type="file" accept="application/json" hidden ref={fileInputRef} onChange={handleImport} />
+
+      <nav className="sb-nav">
+        {NAV_ITEMS.map(item => {
+          const Icon = item.icon;
+          const isActive = activeNav === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              className={`sb-item ${isActive ? 'active' : ''}`}
+              aria-current={isActive ? 'page' : undefined}
+              onClick={() => setTab(item.id)}
+            >
+              <Icon size={16} />
+              <span>{item.label}</span>
+            </button>
+          );
+        })}
+      </nav>
+
+      <div className="sb-footer">
+        <div className="sb-occ">
+          <span>Posti letto occupati</span>
+          <strong>{occupied} / {BEDS}</strong>
+        </div>
+        <div className="sb-sync">
+          <span className="sb-dot" style={{ background: syncDot }} />
+          <span>{syncText}</span>
+        </div>
       </div>
-      */}
-    </header>
+    </aside>
   );
 };
 
-const Stats = () => {
-  const { db, setTab } = useDashboard();
-  
+const MicroSection = () => {
+  const { db } = useDashboard();
+  const [sub, setSub] = useState<'queue' | 'mdro'>('queue');
   const pend = db.samples.filter(s => isPendingCulture(s) && db.patients.some(p => p.id === s.pid)).length;
-  const sigP = new Set(db.samples.filter(s => s.result === 'pos' && s.status === 'confirmed' && s.cat === 'sig').map(s => s.pid)).size;
-  const mdroP = new Set(db.samples.filter(s => s.result === 'pos' && s.mdro && db.patients.find(p => p.id === s.pid)).map(s => s.pid)).size;
-  const isoP = db.patients.filter(p => p.iso).length;
 
   return (
-    <section className="stats" aria-label="Riepilogo">
-      <button type="button" className="stat pend" onClick={() => setTab('queue')}><b>{pend}</b>colturali in corso</button>
-      <button type="button" className="stat sig" onClick={() => setTab('beds')}><b>{sigP}</b>pazienti con infezioni</button>
-      <button type="button" className="stat mdro" onClick={() => setTab('mdro')}><b>{mdroP}</b>pazienti con MDRO</button>
-      <button type="button" className="stat iso" onClick={() => setTab('mdro')}><b>{isoP}</b>in isolamento</button>
-    </section>
+    <div>
+      <div className="sub-seg-bar">
+        <button type="button" className={`sub-seg-btn ${sub === 'queue' ? 'active' : ''}`} onClick={() => setSub('queue')}>
+          Da validare / in corso {pend > 0 && <span className="sub-seg-count">{pend}</span>}
+        </button>
+        <button type="button" className={`sub-seg-btn ${sub === 'mdro' ? 'active' : ''}`} onClick={() => setSub('mdro')}>
+          MDRO e isolamenti
+        </button>
+      </div>
+      {sub === 'queue' ? <Queue /> : <MdroList />}
+    </div>
   );
 };
 
-const Tabs = () => {
-  const { db, ui, setTab } = useDashboard();
-  const pend = db.samples.filter(s => isPendingCulture(s) && db.patients.some(p => p.id === s.pid)).length;
-
-  const tabs = [
-    { id: 'map', label: 'Mappa reparto' },
-    { id: 'beds', label: 'Letti' },
-    { id: 'queue', label: 'Da rivedere', count: pend },
-    { id: 'mdro', label: 'MDRO e isolamenti' }
-  ];
+const ConsegnePlaceholder = () => {
+  const { db, setPid } = useDashboard();
+  const sorted = [...db.patients].sort((a, b) => Number(a.bed) - Number(b.bed));
 
   return (
-    <nav className="tabs" aria-label="Sezioni">
-      {tabs.map(t => (
-        <button 
-          key={t.id} 
-          type="button" 
-          className="tab" 
-          aria-current={ui.tab === t.id} 
-          onClick={() => setTab(t.id)}
-        >
-          {t.label}
-          {t.count ? <span className="n">{t.count}</span> : null}
-        </button>
-      ))}
-    </nav>
+    <div className="consegne-preview-card">
+      <div className="consegne-preview-head">
+        <div>
+          <h2>Consegne di turno</h2>
+          <p className="muted">
+            Modulo pronto per la scheda consegne (I-PASS / timeline eventi) e la stampa a 2 letti per foglio A4.
+          </p>
+        </div>
+        <span className="lis-badge">In costruzione</span>
+      </div>
+      <div className="consegne-bed-strip">
+        {sorted.map(p => (
+          <button key={p.id} type="button" className="consegne-bed-pill" onClick={() => setPid(p.id)}>
+            <strong>Letto {p.bed}</strong>
+            <span>{p.code}</span>
+            <span className="muted">{p.summary}</span>
+          </button>
+        ))}
+      </div>
+    </div>
   );
 };
 
 const DashboardContent = () => {
-  const { ui } = useDashboard();
-  
-  return (
-    <div className="wrap">
-      <Header />
-      <Stats />
-      <Tabs />
+  const { db, ui } = useDashboard();
+  const activeTab: NavId =
+    ui.tab === 'queue' || ui.tab === 'mdro'
+      ? 'micro'
+      : (NAV_ITEMS.some(n => n.id === ui.tab) ? (ui.tab as NavId) : 'map');
 
-      <div className="layout">
-        <main id="list">
-          {ui.tab === 'beds' && <BedBoard />}
-          {ui.tab === 'map' && <WardMap />}
-          {ui.tab === 'queue' && <Queue />}
-          {ui.tab === 'mdro' && <MdroList />}
+  const currentLabel = NAV_ITEMS.find(n => n.id === activeTab)?.label ?? 'Piantina di reparto';
+
+  return (
+    <div className="app-shell">
+      <Sidebar />
+      <div className="app-main-col">
+        <header className="app-topbar">
+          <div className="topbar-left">
+            <h1 className="topbar-title">{currentLabel}</h1>
+          </div>
+          <div className="topbar-right">
+            <span className="topbar-pill">{db.patients.length}/{BEDS} letti</span>
+            <span className="topbar-date">{fmtDMY(todayISO)}</span>
+          </div>
+        </header>
+
+        <main className="app-content" id="list">
+          {activeTab === 'beds' && <BedBoard />}
+          {activeTab === 'map' && <WardMap />}
+          {activeTab === 'micro' && <MicroSection />}
+          {activeTab === 'consegne' && <ConsegnePlaceholder />}
         </main>
       </div>
+
       <PatientDetailModal />
       <Modals />
       <Saps2CalculatorModal />
