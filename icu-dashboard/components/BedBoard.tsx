@@ -359,7 +359,7 @@ export const BedBoard = () => {
               <div className="dc-foot">
                 {s.activeAbx.length > 0 ? (
                   <span className="dc-abx" title={s.activeAbx.map(a => `${a.drug} (${a.dosage})`).join(', ')}>
-                    <Pill size={10} /> {s.activeAbx.map(a => a.drug).join(' · ')}
+                    <Pill size={10} /> <span className="dc-abx-txt">{s.activeAbx.map(a => a.drug).join(' · ')}</span>
                   </span>
                 ) : (
                   <span className="muted" style={{ fontSize: '10.5px' }}>Nessun antibiotico</span>

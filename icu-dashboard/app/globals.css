@@ -3172,7 +3172,9 @@ th {
 .dc-sit { font-size: 11.5px; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 
 .dc-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding-top: 5px; border-top: 1px solid #f1f5f9; margin-top: auto; width: 100%; }
-.dc-abx { display: inline-flex; align-items: center; gap: 4px; font-size: 10.5px; font-weight: 600; color: #166534; background: #f0fdf4; border: 1px solid #dcfce7; border-radius: 4px; padding: 1px 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 68%; }
+.dc-abx { display: inline-flex; align-items: center; gap: 4px; font-size: 10.5px; font-weight: 600; color: #166534; background: #f0fdf4; border: 1px solid #dcfce7; border-radius: 4px; padding: 1px 6px; min-width: 0; max-width: 68%; }
+.dc-abx svg { flex-shrink: 0; }
+.dc-abx-txt { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dc-devs { font-size: 10.5px; color: #64748b; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 .dash-free-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; background: var(--panel); border: 1px dashed #cbd5e1; border-radius: 9px; padding: 8px 12px; }
