@@ -240,7 +240,7 @@ const MICRO_POOL: MicroTpl[][] = [
   ],
   // scenario C: contaminante + candiduria
   [
-    { day: 3, site: 'Emocoltura', test: 'Colturale', result: 'pos', org: 'Staphylococcus epidermidis', setsPos: 1, setsTot: 2, mdro: '', proposal: { cat: 'col', reason: 'Stafilococco coagulasi-negativo in 1 set su 2: probabile contaminante' } },
+    { day: 3, site: 'Emocoltura', test: 'Colturale', result: 'pos', org: 'Staphylococcus epidermidis', setsPos: 1, setsTot: 2, mdro: '', proposal: { cat: 'con', reason: 'Stafilococco coagulasi-negativo (commensale cutaneo) in 1 set su 2: probabile contaminante' } },
     { day: 3, site: 'Urine', test: 'Colturale', result: 'pos', org: 'Candida albicans', cfu: 1e4, mdro: '', proposal: { cat: 'col', reason: 'Candiduria in paziente con catetere vescicale' } },
     { day: 6, site: 'Aspirato tracheale', test: 'Colturale', result: 'neg', label: 'Flora orofaringea commensale' },
   ],

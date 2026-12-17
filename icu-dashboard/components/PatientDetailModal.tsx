@@ -1,7 +1,7 @@
 'use client';
 import React, { useEffect, useState } from 'react';
 import { useDashboard } from '@/lib/store';
-import { BEDS, fmt, fmtDMY, daysSince, isPendingCulture, todayISO, CLASSIC_DEVICES, ORGS, calculateSaps2Mortality, PCR_RESISTANCE_GENES, getMdroForGenes, COMMON_ALLERGIES } from '@/lib/logic';
+import { BEDS, fmt, fmtDMY, daysSince, isPendingCulture, todayISO, CLASSIC_DEVICES, ORGS, calculateSaps2Mortality, PCR_RESISTANCE_GENES, getMdroForGenes, COMMON_ALLERGIES, isCommensal } from '@/lib/logic';
 import { CatType, Sample, AntibioticTherapy, PatientDevice } from '@/lib/types';
 import { Chip } from './DashboardComponents';
 import { Pencil, Trash2, Pill, History, Clock, RotateCcw, Calculator, Plus, FileDown } from 'lucide-react';
@@ -17,6 +17,7 @@ import { isLisMicroBed, simulateLisMicro } from '@/lib/lisSim';
 const SHORT_CAT: Record<string, string> = {
   sig: '🔴 Infezione',
   col: '🟡 Col.',
+  con: '⚪ Contaminante',
   pend: '⏳ In corso',
 };
 
@@ -1179,6 +1180,9 @@ export const PatientDetailModal = () => {
                                     >
                                       <option value="sig">🔴 Infezione</option>
                                       <option value="col">🟡 Colonizz.</option>
+                                      {(isCommensal(s.org) || s.cat === 'con' || s.proposal?.cat === 'con') && (
+                                        <option value="con">⚪ Contaminante</option>
+                                      )}
                                     </select>
                                   )}
 
@@ -1265,7 +1269,7 @@ export const PatientDetailModal = () => {
                                       <div className="drawer-item-cat">
                                         <strong>Classificazione:</strong>
                                         <div className="drawer-cat-buttons">
-                                          {(['sig', 'col'] as CatType[]).map(c => (
+                                          {((isCommensal(s.org) || s.cat === 'con' || s.proposal?.cat === 'con' ? ['sig', 'col', 'con'] : ['sig', 'col']) as CatType[]).map(c => (
                                             <button
                                               key={c}
                                               type="button"

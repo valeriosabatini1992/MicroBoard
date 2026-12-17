@@ -2,7 +2,7 @@
 import React, { useMemo, useState } from 'react';
 import { Patient, CatType } from '@/lib/types';
 import { simulateLisMicro, toHl7 } from '@/lib/lisSim';
-import { fmtDMY } from '@/lib/logic';
+import { fmtDMY, isCommensal, suggest } from '@/lib/logic';
 
 type FilterType = 'all' | 'pos' | 'pending' | 'neg';
 
@@ -114,27 +114,44 @@ export const LisMicroPanel = ({ patient }: { patient: Patient }) => {
                       )}
                     </td>
                     <td onClick={e => e.stopPropagation()}>
-                      {isPos ? (
-                        s.status === 'confirmed' ? (
-                          <span className="micro-inline">
-                            <span className={`lis-cat-pill ${s.cat}`}>
-                              {s.cat === 'sig' ? 'Infezione' : 'Colonizzazione'}
+                      {isPos ? (() => {
+                        const prop = s.proposal || suggest(s);
+                        const allowCon = isCommensal(s.org) || prop?.cat === 'con' || s.cat === 'con';
+                        if (s.status === 'confirmed') {
+                          const catLabel = s.cat === 'sig' ? 'Infezione' : s.cat === 'con' ? 'Contaminante' : 'Colonizzazione';
+                          return (
+                            <span className="micro-inline">
+                              <span className={`lis-cat-pill ${s.cat}`}>{catLabel}</span>
+                              <button type="button" className="lis-mini-btn" onClick={() => setCats(prev => ({ ...prev, [s.id]: null }))}>
+                                Riapri
+                              </button>
                             </span>
-                            <button type="button" className="lis-mini-btn" onClick={() => setCats(prev => ({ ...prev, [s.id]: null }))}>
-                              Riapri
-                            </button>
-                          </span>
-                        ) : (
+                          );
+                        }
+                        const opts: { k: CatType; lbl: string }[] = [
+                          { k: 'sig', lbl: 'Infezione' },
+                          { k: 'col', lbl: 'Colonizz.' },
+                          ...(allowCon ? [{ k: 'con' as const, lbl: 'Contaminante' }] : []),
+                        ];
+                        return (
                           <span className="micro-inline">
-                            <button type="button" className="lis-mini-btn sig" onClick={() => setCats(prev => ({ ...prev, [s.id]: 'sig' }))}>
-                              Infezione
-                            </button>
-                            <button type="button" className="lis-mini-btn col" onClick={() => setCats(prev => ({ ...prev, [s.id]: 'col' }))}>
-                              Colonizz.
-                            </button>
+                            {opts.map(o => {
+                              const isSugg = prop?.cat === o.k;
+                              return (
+                                <button
+                                  key={o.k}
+                                  type="button"
+                                  className={`lis-mini-btn ${o.k} ${isSugg ? 'suggested' : ''}`}
+                                  title={isSugg && prop?.reason ? `Suggerito dal sistema: ${prop.reason}` : o.lbl}
+                                  onClick={() => setCats(prev => ({ ...prev, [s.id]: o.k }))}
+                                >
+                                  {isSugg ? '★ ' : ''}{o.lbl}
+                                </button>
+                              );
+                            })}
                           </span>
-                        )
-                      ) : (
+                        );
+                      })() : (
                         <span className="muted">—</span>
                       )}
                     </td>

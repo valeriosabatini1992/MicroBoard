@@ -3,7 +3,7 @@ import React, { useMemo, useState } from 'react';
 import { Clock, CheckCircle2, ArrowRight, ShieldAlert } from 'lucide-react';
 import { useDashboard } from '@/lib/store';
 import { CatType, Patient, Sample } from '@/lib/types';
-import { fmtDMY, daysSince, isPendingCulture } from '@/lib/logic';
+import { fmtDMY, daysSince, isPendingCulture, isCommensal, suggest } from '@/lib/logic';
 import { isLisMicroBed, simulateLisMicro } from '@/lib/lisSim';
 
 interface WardSample {
@@ -108,14 +108,33 @@ export const Queue = () => {
                         </span>
                       </td>
                       <td>
-                        <span className="micro-inline">
-                          <button type="button" className="lis-mini-btn sig" onClick={() => handleValidate(item, 'sig')}>
-                            Infezione
-                          </button>
-                          <button type="button" className="lis-mini-btn col" onClick={() => handleValidate(item, 'col')}>
-                            Colonizz.
-                          </button>
-                        </span>
+                        {(() => {
+                          const prop = s.proposal || suggest(s);
+                          const allowCon = isCommensal(s.org) || prop?.cat === 'con';
+                          const opts: { k: CatType; lbl: string }[] = [
+                            { k: 'sig', lbl: 'Infezione' },
+                            { k: 'col', lbl: 'Colonizz.' },
+                            ...(allowCon ? [{ k: 'con' as const, lbl: 'Contaminante' }] : []),
+                          ];
+                          return (
+                            <span className="micro-inline">
+                              {opts.map(o => {
+                                const isSugg = prop?.cat === o.k;
+                                return (
+                                  <button
+                                    key={o.k}
+                                    type="button"
+                                    className={`lis-mini-btn ${o.k} ${isSugg ? 'suggested' : ''}`}
+                                    title={isSugg && prop?.reason ? `Suggerito dal sistema: ${prop.reason}` : o.lbl}
+                                    onClick={() => handleValidate(item, o.k)}
+                                  >
+                                    {isSugg ? '★ ' : ''}{o.lbl}
+                                  </button>
+                                );
+                              })}
+                            </span>
+                          );
+                        })()}
                       </td>
                       <td style={{ textAlign: 'right' }}>
                         <button type="button" className="link-inline" onClick={() => setPid(p.id)}>

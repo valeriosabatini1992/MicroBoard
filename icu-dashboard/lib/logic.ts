@@ -22,8 +22,8 @@ export const daysSince = (s: string) => Math.max(0, Math.round((new Date(todayIS
 
 export const isPendingCulture = (s: Sample) => s.result === 'pending' && (s.test === 'Colturale' || !s.test || s.test.toLowerCase().includes('coltur'));
 
-export const LABEL: Record<string, string> = { sig: '🔴 Infezione', col: '🟡 Colonizzazione' };
-export const SHORT: Record<string, string> = { sig: '🔴 Infezione', col: '🟡 Colonizzazione' };
+export const LABEL: Record<string, string> = { sig: '🔴 Infezione', col: '🟡 Colonizzazione', con: '⚪ Contaminante' };
+export const SHORT: Record<string, string> = { sig: '🔴 Infezione', col: '🟡 Colonizzazione', con: '⚪ Contaminante' };
 export const BEDS = 12;
 export const SITES = ['Sangue', 'Liquor', 'Liquido pleurico', 'Aspirato tracheale', 'BAL', 'Urine', 'Tampone rettale', 'Tampone nasale', 'Siero', 'Feci', 'Ferita o altro'];
 export const TESTS = ['Colturale', 'PCR/biologia molecolare', 'Sierologia', 'Antigene', 'Tossina'];
@@ -155,12 +155,28 @@ export const STOP_REASONS = [
 const STERILE = ['Liquor', 'Liquido pleurico'];
 const SURV = ['Tampone rettale', 'Tampone nasale'];
 
+const COMMENSAL_RE = /epidermidis|hominis|haemolyticus|capitis|warneri|coagulasi[-\s]?neg|coagulase[-\s]?neg|\bcons\b|corynebacterium|difteroid|cutibacterium|propionibacterium|micrococcus|bacillus(?!\s+anthracis)|streptococcus\s+(viridans|oralis|mitis|sanguinis)/i;
+
+export function isCommensal(org?: string | null): boolean {
+  return Boolean(org && COMMENSAL_RE.test(org));
+}
+
 export function suggest(s: Partial<Sample>): Proposal | null {
   if (s.result !== 'pos') return null;
   const org = s.org || '';
   
   if (s.site && SURV.includes(s.site)) {
     return { cat: 'col', reason: 'Tampone di sorveglianza: di norma colonizzazione, non infezione.' };
+  }
+
+  if (isCommensal(org)) {
+    const singleSet = s.setsTot && s.setsPos === 1;
+    if (singleSet || s.site === 'Sangue' || s.site === 'Emocoltura' || !s.setsTot) {
+      return {
+        cat: 'con',
+        reason: `${org} è un commensale cutaneo${singleSet ? ` isolato in 1/${s.setsTot} set` : ''}: probabile contaminante.`,
+      };
+    }
   }
   
   if (s.test && ['Sierologia', 'PCR/biologia molecolare', 'Antigene', 'Tossina'].includes(s.test)) {

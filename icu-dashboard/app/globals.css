@@ -3184,3 +3184,8 @@ th {
 @media (max-width: 1100px) {
   .dash-radar-grid { grid-template-columns: 1fr; }
 }
+
+/* ===== Validazione clinica: Contaminante + suggerimento automatico ===== */
+.lis-mini-btn.con { border-color: #94a3b8; color: #475569; background: #f8fafc; }
+.lis-mini-btn.suggested { font-weight: 700; box-shadow: 0 0 0 1.5px currentColor; }
+.lis-cat-pill.con { background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; }

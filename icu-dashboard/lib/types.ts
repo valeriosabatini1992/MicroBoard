@@ -1,5 +1,5 @@
 export type ResultType = 'pos' | 'neg' | 'pending';
-export type CatType = 'sig' | 'col';
+export type CatType = 'sig' | 'col' | 'con';
 export type StatusType = 'pending' | 'confirmed' | 'none';
 
 export interface Proposal {
