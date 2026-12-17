@@ -3581,3 +3581,8 @@ th {
 
 .quiet-card .dc-abx.full { max-width: 100%; }
 .dc-abx-day { font-style: normal; font-size: 10px; font-weight: 600; color: #64748b; font-variant-numeric: tabular-nums; }
+
+.sb-pres-link { display: inline-flex; align-items: center; gap: 6px; color: #94a3b8; text-decoration: none; font-size: 11.5px; padding: 5px 6px; border-radius: 6px; margin-bottom: 4px; transition: background 0.14s, color 0.14s; }
+.sb-pres-link:hover { background: rgba(255, 255, 255, 0.06); color: #2dd4bf; }
+.sb-pres-mini { color: #94a3b8; display: inline-flex; padding: 4px; border-radius: 6px; margin-bottom: 4px; }
+.sb-pres-mini:hover { color: #2dd4bf; background: rgba(255, 255, 255, 0.06); }

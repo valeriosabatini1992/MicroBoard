@@ -18,7 +18,7 @@ export const HandoverPrintModal = ({ open, onClose, shiftLabel }: Props) => {
   );
 
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
-  const [bedsPerPage, setBedsPerPage] = useState<2 | 3>(2);
+  const bedsPerPage = 2 as const;
   const [includePmhx, setIncludePmhx] = useState(true);
   const [includeTimeline, setIncludeTimeline] = useState(true);
   const [includeNotesSpace, setIncludeNotesSpace] = useState(true);
@@ -159,22 +159,7 @@ export const HandoverPrintModal = ({ open, onClose, shiftLabel }: Props) => {
           <div className="hp-options">
             <div className="hp-opt-row">
               <span className="ov-field-lbl" style={{ margin: 0 }}>Impaginazione:</span>
-              <div className="lis-filter-group">
-                <button
-                  type="button"
-                  className={`lis-filter-btn ${bedsPerPage === 2 ? 'active' : ''}`}
-                  onClick={() => setBedsPerPage(2)}
-                >
-                  2 letti / foglio A4
-                </button>
-                <button
-                  type="button"
-                  className={`lis-filter-btn ${bedsPerPage === 3 ? 'active' : ''}`}
-                  onClick={() => setBedsPerPage(3)}
-                >
-                  3 letti / foglio (compatto)
-                </button>
-              </div>
+              <span style={{ fontSize: '12px', fontWeight: 600, color: '#0f172a' }}>2 letti per foglio A4</span>
             </div>
 
             <div className="hp-checks">

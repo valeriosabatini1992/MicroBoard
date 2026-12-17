@@ -1,6 +1,7 @@
 'use client';
 import React, { useEffect, useState } from 'react';
-import { LayoutDashboard, Map as MapIcon, Microscope, ClipboardList, Search, Clock, Printer, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
+import Link from 'next/link';
+import { LayoutDashboard, Map as MapIcon, Microscope, ClipboardList, Search, Clock, Printer, PanelLeftClose, PanelLeftOpen, Presentation } from 'lucide-react';
 import { HandoverPrintModal } from '@/components/HandoverPrintModal';
 import { DashboardProvider, useDashboard } from '@/lib/store';
 import { BedBoard } from '@/components/BedBoard';
@@ -100,6 +101,9 @@ const Sidebar = () => {
       <div className="sb-footer">
         {!collapsed ? (
           <>
+            <Link href="/presentazione" className="sb-pres-link">
+              <Presentation size={13} /> Presentazione progetto
+            </Link>
             <div className="sb-occ">
               <span>Posti letto occupati</span>
               <strong>{occupied} / {BEDS}</strong>
@@ -111,6 +115,9 @@ const Sidebar = () => {
           </>
         ) : (
           <div className="sb-footer-mini" title={`${occupied}/${BEDS} letti · ${syncText}`}>
+            <Link href="/presentazione" className="sb-pres-mini" title="Presentazione progetto">
+              <Presentation size={15} />
+            </Link>
             <span className="sb-dot" style={{ background: syncDot }} />
             <strong>{occupied}/{BEDS}</strong>
           </div>
