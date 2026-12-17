@@ -201,7 +201,7 @@ export function buildHandoverPrintHtml(patients: Patient[], db: DB, opts: Handov
 <meta charset="utf-8" />
 <title>Consegne Terapia Intensiva — ${esc(fmtDMY(todayISO))}</title>
 <style>
-  @page { size: A4 portrait; margin: 7mm 8mm; }
+  @page { size: A4 portrait; margin: 0; }
   * { box-sizing: border-box; }
   body {
     margin: 0;
@@ -385,11 +385,11 @@ export function buildHandoverPrintHtml(patients: Patient[], db: DB, opts: Handov
     body { background: #ffffff; }
     .toolbar { display: none !important; }
     .sheet-page {
-      width: auto;
-      min-height: 282mm;
-      height: 282mm;
+      width: 210mm;
+      min-height: 297mm;
+      height: 297mm;
       margin: 0;
-      padding: 0;
+      padding: 7mm 8mm;
       box-shadow: none;
       page-break-after: always;
     }
