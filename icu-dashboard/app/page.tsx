@@ -1,6 +1,7 @@
 'use client';
 import React, { useState } from 'react';
-import { LayoutDashboard, Map as MapIcon, Microscope, ClipboardList, Search, Clock } from 'lucide-react';
+import { LayoutDashboard, Map as MapIcon, Microscope, ClipboardList, Search, Clock, Printer } from 'lucide-react';
+import { HandoverPrintModal } from '@/components/HandoverPrintModal';
 import { DashboardProvider, useDashboard } from '@/lib/store';
 import { BedBoard } from '@/components/BedBoard';
 import { WardMap } from '@/components/WardMap';
@@ -96,7 +97,7 @@ const MicroSection = () => {
   );
 };
 
-const ConsegnePlaceholder = () => {
+const ConsegnePlaceholder = ({ onOpenPrint }: { onOpenPrint: () => void }) => {
   const { db, setPid } = useDashboard();
   const sorted = [...db.patients].sort((a, b) => Number(a.bed) - Number(b.bed));
 
@@ -106,10 +107,12 @@ const ConsegnePlaceholder = () => {
         <div>
           <h2>Consegne di turno</h2>
           <p className="muted">
-            Modulo pronto per la scheda consegne (I-PASS / timeline eventi) e la stampa a 2 letti per foglio A4.
+            Clicca un letto per aggiornare Anamnesi e SBAR, oppure prepara il PDF A4 (2 letti per foglio) per le consegne verbali.
           </p>
         </div>
-        <span className="lis-badge">In costruzione</span>
+        <button type="button" className="topbar-print-btn" onClick={onOpenPrint}>
+          <Printer size={13} /> Stampa consegne
+        </button>
       </div>
       <div className="consegne-bed-strip">
         {sorted.map(p => (
@@ -134,6 +137,8 @@ const getShiftLabel = () => {
 const DashboardContent = () => {
   const { db, ui, setPid } = useDashboard();
   const [quickQuery, setQuickQuery] = useState('');
+  const [printOpen, setPrintOpen] = useState(false);
+  const shiftLabel = getShiftLabel();
   const activeTab: NavId =
     ui.tab === 'queue' || ui.tab === 'mdro'
       ? 'micro'
@@ -190,7 +195,10 @@ const DashboardContent = () => {
                 </div>
               )}
             </div>
-            <span className="topbar-shift"><Clock size={12} /> {getShiftLabel()}</span>
+            <button type="button" className="topbar-print-btn" onClick={() => setPrintOpen(true)}>
+              <Printer size={13} /> Stampa consegne
+            </button>
+            <span className="topbar-shift"><Clock size={12} /> {shiftLabel}</span>
             <span className="topbar-pill">{db.patients.length}/{BEDS} letti</span>
             <span className="topbar-date">{fmtDMY(todayISO)}</span>
           </div>
@@ -200,11 +208,12 @@ const DashboardContent = () => {
           {activeTab === 'beds' && <BedBoard />}
           {activeTab === 'map' && <WardMap />}
           {activeTab === 'micro' && <MicroSection />}
-          {activeTab === 'consegne' && <ConsegnePlaceholder />}
+          {activeTab === 'consegne' && <ConsegnePlaceholder onOpenPrint={() => setPrintOpen(true)} />}
         </main>
       </div>
 
       <PatientDetailModal />
+      <HandoverPrintModal open={printOpen} onClose={() => setPrintOpen(false)} shiftLabel={shiftLabel} />
       <Modals />
       <Saps2CalculatorModal />
     </div>
