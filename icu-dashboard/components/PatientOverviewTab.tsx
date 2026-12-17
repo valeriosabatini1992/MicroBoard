@@ -551,7 +551,7 @@ export const PatientOverviewTab = ({
                         <span className="abx-route-pill">{a.route || 'EV'}</span>
                       </div>
                       <div className="abx-meta-line">
-                        <span className="abx-days-text">gg {days}</span>
+                        <span className="abx-days-text">G{days}</span>
                         {a.indication && <span className="abx-focus-text">· {a.indication}</span>}
                       </div>
                     </div>
@@ -616,7 +616,7 @@ export const PatientOverviewTab = ({
               {activeDevices.map(d => (
                 <span key={d.id} className="ov-dev-pill">
                   <strong>{d.type}</strong>
-                  <span className="muted">{fmtDMY(d.insertionDate).slice(0, 5)} (gg {daysSince(d.insertionDate) + 1})</span>
+                  <span className="muted">{fmtDMY(d.insertionDate).slice(0, 5)} (G{daysSince(d.insertionDate) + 1})</span>
                   <button
                     type="button"
                     className="ov-dev-x"

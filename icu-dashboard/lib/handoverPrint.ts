@@ -99,7 +99,7 @@ function renderPatientSheet(p: Patient, db: DB, opts: HandoverPrintOptions): str
         <div class="bs-id">
           <span class="bs-bed">L${esc(p.bed)}</span>
           <strong class="bs-code">${esc(p.code)}</strong>
-          <span class="bs-demo">${esc(p.age)}${esc(p.sex)} · gg ${los}</span>
+          <span class="bs-demo">${esc(p.age)}${esc(p.sex)} · G${los}</span>
           ${p.saps2 != null ? `<span class="tag">SAPS ${p.saps2}</span>` : ''}
           ${p.airway ? `<span class="tag tag-air">${esc(p.airway)}</span>` : ''}
           ${p.allergies && p.allergies.toLowerCase() !== 'nessuna' ? `<span class="tag tag-all">ALLERGIA: ${esc(p.allergies)}</span>` : ''}
@@ -143,14 +143,14 @@ function renderPatientSheet(p: Patient, db: DB, opts: HandoverPrintOptions): str
           <div class="side-block">
             <div class="side-lbl">Terapia antibiotica (${activeAbx.length})</div>
             ${activeAbx.length
-              ? activeAbx.map(a => `<div class="side-row"><b>${esc(a.drug)}</b> ${esc(a.dosage)} <span class="mut">gg ${daysSince(a.startDate) + 1}</span></div>`).join('')
+              ? activeAbx.map(a => `<div class="side-row"><b>${esc(a.drug)}</b> ${esc(a.dosage)} <span class="mut">G${daysSince(a.startDate) + 1}</span></div>`).join('')
               : '<div class="mut">Nessuna attiva</div>'}
           </div>
 
           <div class="side-block">
             <div class="side-lbl">Presidi in situ</div>
             ${devices.length
-              ? `<div class="dev-line">${devices.map(d => `<span class="dev-pill"><b>${esc(d.type)}</b> gg ${daysSince(d.insertionDate) + 1}</span>`).join('')}</div>`
+              ? `<div class="dev-line">${devices.map(d => `<span class="dev-pill"><b>${esc(d.type)}</b> G${daysSince(d.insertionDate) + 1}</span>`).join('')}</div>`
               : '<div class="mut">Nessuno</div>'}
           </div>
 

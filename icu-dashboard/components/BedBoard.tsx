@@ -353,7 +353,7 @@ export const BedBoard = () => {
                   <span className={`sev-dot ${s.severity}`} title={SEV_LABEL[s.severity]} />
                   <span className="dc-bed">L{p.bed}</span>
                   <strong className="dc-code">{p.code}</strong>
-                  <span className="dc-meta">{p.age}{p.sex} · gg {s.los}</span>
+                  <span className="dc-meta">{p.age}{p.sex} · G{s.los}</span>
                 </div>
                 <div className="dc-tags">
                   {p.airway && (
@@ -438,13 +438,13 @@ export const BedBoard = () => {
               {/* Footer compatto: terapia antibiotica con giorni di terapia */}
               <div className="dc-foot">
                 {s.activeAbx.length > 0 ? (
-                  <span className="dc-abx full" title={s.activeAbx.map(a => `${a.drug} (${a.dosage}) · gg ${a.days}`).join(', ')}>
+                  <span className="dc-abx full" title={s.activeAbx.map(a => `${a.drug} (${a.dosage}) · G${a.days}`).join(', ')}>
                     <Pill size={10} />
                     <span className="dc-abx-txt">
                       {s.activeAbx.map((a, idx) => (
                         <React.Fragment key={a.id}>
                           {idx > 0 && ' · '}
-                          {a.drug} <em className="dc-abx-day">gg {a.days}</em>
+                          {a.drug} <em className="dc-abx-day">G{a.days}</em>
                         </React.Fragment>
                       ))}
                     </span>
