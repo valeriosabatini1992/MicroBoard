@@ -1,5 +1,5 @@
 'use client';
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Wind,
   AlertTriangle,
@@ -7,13 +7,17 @@ import {
   ShieldAlert,
   Calendar,
   CheckSquare,
-  Activity,
   Plus,
+  NotebookPen,
+  Pencil,
+  Check,
+  X,
+  Microscope,
 } from 'lucide-react';
 import { useDashboard } from '@/lib/store';
 import { Patient, HandoverSbar } from '@/lib/types';
 import { BEDS, daysSince, todayISO } from '@/lib/logic';
-import { simulateEga, simulateLabs, getDemoNarrative } from '@/lib/lisSim';
+import { simulateEga, simulateLabs, getDemoNarrative, isLisMicroBed, simulateLisMicro } from '@/lib/lisSim';
 import { parseRecommendation, RecLine } from '@/lib/recParser';
 
 interface BedSummary {
@@ -29,17 +33,11 @@ interface BedSummary {
   pcrTrend?: 'up' | 'down' | 'flat';
   hb?: number;
   crea?: number;
-  k?: number;
-  alerts: { label: string; crit?: boolean }[];
+  criticalAlerts: string[];
+  recentMicro: { org: string; site: string; mdro?: string }[];
   activeAbx: { id: string; drug: string; dosage: string }[];
   activeDevices: { id: string; type: string }[];
 }
-
-const SEV_ORDER: Record<NonNullable<HandoverSbar['severity']>, number> = {
-  instabile: 0,
-  osservare: 1,
-  stabile: 2,
-};
 
 const SEV_LABEL: Record<NonNullable<HandoverSbar['severity']>, string> = {
   instabile: 'Instabile',
@@ -47,9 +45,18 @@ const SEV_LABEL: Record<NonNullable<HandoverSbar['severity']>, string> = {
   stabile: 'Stabile',
 };
 
+const WARD_NOTES_PLACEHOLDER =
+  'Dimissioni previste, ingressi attesi, pazienti nei reparti attenzionati...';
+
 export const BedBoard = () => {
-  const { db, ui, setPid } = useDashboard();
+  const { db, ui, setPid, setWardNotes } = useDashboard();
   const [todoTab, setTodoTab] = useState<'all' | 'scheduled' | 'todo'>('all');
+  const [editingNotes, setEditingNotes] = useState(false);
+  const [notesDraft, setNotesDraft] = useState(db.wardNotes || '');
+
+  useEffect(() => {
+    setNotesDraft(db.wardNotes || '');
+  }, [db.wardNotes]);
 
   const occupiedSummaries = useMemo<BedSummary[]>(() => {
     const occupied = [...db.patients].sort((a, b) => Number(a.bed) - Number(b.bed));
@@ -87,17 +94,36 @@ export const BedBoard = () => {
             ? 'down'
             : 'flat'
           : undefined;
+      const pct = lastLab('PCT');
       const hb = lastLab('HB');
+      const plt = lastLab('PLT');
+      const inr = lastLab('INR');
       const crea = lastLab('CREA');
+      const na = lastLab('NA');
       const k = lastLab('K');
 
-      const alerts: { label: string; crit?: boolean }[] = [];
-      if (lastEga && lastEga.pf < 200) alerts.push({ label: `P/F ${lastEga.pf}`, crit: lastEga.pf < 120 });
-      if (lastEga && lastEga.lac > 2.0) alerts.push({ label: `Lattati ${lastEga.lac.toFixed(1)}`, crit: lastEga.lac >= 4.0 });
-      if (hb !== undefined && hb < 8.5) alerts.push({ label: `Hb ${hb}`, crit: hb < 7.5 });
-      if (k !== undefined && (k < 3.3 || k > 5.3)) alerts.push({ label: `K⁺ ${k}`, crit: k < 2.8 || k > 6.0 });
-      if (crea !== undefined && crea > 2.0) alerts.push({ label: `Crea ${crea}` });
-      if (pcr !== undefined && pcr > 15) alerts.push({ label: `PCR ${pcr}` });
+      // SOLO valori clinicamente CRITICI (no alterazioni lievi/moderate)
+      const criticalAlerts: string[] = [];
+      if (lastEga && lastEga.pf < 150) criticalAlerts.push(`P/F ${lastEga.pf}`);
+      if (lastEga && lastEga.lac >= 4.0) criticalAlerts.push(`Lattati ${lastEga.lac.toFixed(1)}`);
+      if (lastEga && (lastEga.ph < 7.20 || lastEga.ph > 7.60)) criticalAlerts.push(`pH ${lastEga.ph.toFixed(2)}`);
+      if (hb !== undefined && hb < 7.5) criticalAlerts.push(`Hb ${hb}`);
+      if (plt !== undefined && plt < 50) criticalAlerts.push(`PLT ${plt}`);
+      if (k !== undefined && (k < 2.8 || k > 6.0)) criticalAlerts.push(`K⁺ ${k}`);
+      if (na !== undefined && (na < 125 || na > 155)) criticalAlerts.push(`Na⁺ ${na}`);
+      if (pct !== undefined && pct >= 10) criticalAlerts.push(`PCT ${pct}`);
+      if (inr !== undefined && inr >= 3.0) criticalAlerts.push(`INR ${inr}`);
+      if (crea !== undefined && crea >= 4.0) criticalAlerts.push(`Crea ${crea}`);
+
+      // Novità microbiologiche delle ultime 24h (referto ricevuto oggi/ieri o prelievo ≤ 1 gg)
+      const bedSamples = isLisMicroBed(p.bed) ? simulateLisMicro(p) : db.samples.filter(s => s.pid === p.id);
+      const recentMicro = bedSamples
+        .filter(s => {
+          if (s.result !== 'pos' || !s.org) return false;
+          const refDate = s.receivedAt ? s.receivedAt.slice(0, 10) : s.date;
+          return daysSince(refDate) <= 1;
+        })
+        .map(s => ({ org: s.org, site: s.site, mdro: s.mdro || undefined }));
 
       return {
         patient: p,
@@ -112,28 +138,18 @@ export const BedBoard = () => {
         pcrTrend,
         hb,
         crea,
-        k,
-        alerts,
+        criticalAlerts,
+        recentMicro,
         activeAbx,
         activeDevices,
       };
     });
-  }, [db.patients, db.antibiotics, db.devices]);
+  }, [db.patients, db.samples, db.antibiotics, db.devices]);
 
   const freeBeds = useMemo(() => {
     const used = new Set(db.patients.map(p => Number(p.bed)));
     return Array.from({ length: BEDS }, (_, i) => i + 1).filter(n => !used.has(n));
   }, [db.patients]);
-
-  // Box 1: Priorità cliniche (Instabili e Da osservare)
-  const priorityList = useMemo(
-    () =>
-      [...occupiedSummaries]
-        .filter(s => s.severity !== 'stabile')
-        .sort((a, b) => SEV_ORDER[a.severity] - SEV_ORDER[b.severity] || Number(a.patient.bed) - Number(b.patient.bed)),
-    [occupiedSummaries]
-  );
-  const stableCount = occupiedSummaries.filter(s => s.severity === 'stabile').length;
 
   // Box 2: Eventi schedulati (Agenda TI) + To-do del turno (☐)
   const scheduledAll = useMemo(() => {
@@ -160,43 +176,73 @@ export const BedBoard = () => {
     return out;
   }, [occupiedSummaries]);
 
-  // Box 3: Alert clinici / Lab critici
-  const alertBeds = useMemo(
-    () => occupiedSummaries.filter(s => s.alerts.length > 0),
+  // Box 3: Alert critici + Novità microbiologiche ultime 24h
+  const criticalBeds = useMemo(
+    () => occupiedSummaries.filter(s => s.criticalAlerts.length > 0),
     [occupiedSummaries]
   );
+  const microNews24h = useMemo(() => {
+    const out: { patient: Patient; org: string; site: string; mdro?: string }[] = [];
+    for (const s of occupiedSummaries) {
+      for (const m of s.recentMicro) {
+        out.push({ patient: s.patient, ...m });
+      }
+    }
+    return out;
+  }, [occupiedSummaries]);
+
+  const saveNotes = () => {
+    setWardNotes(notesDraft.trim());
+    setEditingNotes(false);
+  };
 
   return (
     <div className="icu-dash">
-      {/* FASCIA SUPERIORE: Cruscotto operativo del turno (3 pannelli) */}
+      {/* FASCIA SUPERIORE: 3 pannelli operativi */}
       <section className="dash-radar-grid" aria-label="Cruscotto operativo del turno">
-        {/* Pannello 1: Priorità cliniche */}
+        {/* Pannello 1: Note di reparto & Movimenti */}
         <div className="radar-box">
           <div className="radar-head">
-            <span className="radar-title"><Activity size={13} color="#be123c" /> Priorità reparto</span>
-            <span className="muted" style={{ fontSize: '11px' }}>{stableCount} stabili</span>
-          </div>
-          <div className="radar-list">
-            {priorityList.length > 0 ? (
-              priorityList.map(s => (
-                <button key={s.patient.id} type="button" className="radar-row" onClick={() => setPid(s.patient.id)}>
-                  <span className="radar-bed">L{s.patient.bed}</span>
-                  <span className={`radar-sev ${s.severity}`}>{SEV_LABEL[s.severity]}</span>
-                  <span className="radar-txt">
-                    <strong>{s.patient.code}</strong> · {s.patient.summary}
-                  </span>
-                </button>
-              ))
+            <span className="radar-title"><NotebookPen size={13} color="#0f766e" /> Note di reparto</span>
+            {!editingNotes ? (
+              <button type="button" className="ov-action-btn" onClick={() => setEditingNotes(true)}>
+                <Pencil size={10} /> Modifica
+              </button>
             ) : (
-              <div className="radar-empty">Tutti i pazienti risultano stabili.</div>
+              <div style={{ display: 'flex', gap: 4 }}>
+                <button type="button" className="ov-action-btn primary" onClick={saveNotes}>
+                  <Check size={10} /> Salva
+                </button>
+                <button type="button" className="ov-action-btn" onClick={() => { setNotesDraft(db.wardNotes || ''); setEditingNotes(false); }}>
+                  <X size={10} />
+                </button>
+              </div>
             )}
           </div>
+          {!editingNotes ? (
+            <div
+              className={`ward-notes-view ${db.wardNotes ? '' : 'empty'}`}
+              onClick={() => setEditingNotes(true)}
+              title="Clicca per modificare le note di reparto"
+            >
+              {db.wardNotes || WARD_NOTES_PLACEHOLDER}
+            </div>
+          ) : (
+            <textarea
+              className="ward-notes-ta"
+              rows={5}
+              value={notesDraft}
+              onChange={e => setNotesDraft(e.target.value)}
+              placeholder={WARD_NOTES_PLACEHOLDER}
+              autoFocus
+            />
+          )}
         </div>
 
         {/* Pannello 2: Agenda eventi schedulati & To-do del turno */}
         <div className="radar-box">
           <div className="radar-head">
-            <span className="radar-title"><CheckSquare size={13} color="#0369a1" /> Agenda & To-do reparto</span>
+            <span className="radar-title"><CheckSquare size={13} color="#0369a1" /> Agenda & To-do</span>
             <div className="lis-filter-group">
               <button type="button" className={`lis-filter-btn ${todoTab === 'all' ? 'active' : ''}`} onClick={() => setTodoTab('all')}>
                 Tutti ({scheduledAll.length + todosAll.length})
@@ -234,26 +280,34 @@ export const BedBoard = () => {
           </div>
         </div>
 
-        {/* Pannello 3: Alert clinici / Lab critici odierni */}
+        {/* Pannello 3: Alert critici & Novità microbiologiche 24h */}
         <div className="radar-box">
           <div className="radar-head">
-            <span className="radar-title"><AlertTriangle size={13} color="#b45309" /> Alert clinici / Lab</span>
-            <span className="muted" style={{ fontSize: '11px' }}>{alertBeds.length} letti</span>
+            <span className="radar-title"><AlertTriangle size={13} color="#be123c" /> Alert critici & Micro 24h</span>
+            <span className="muted" style={{ fontSize: '11px' }}>{criticalBeds.length + microNews24h.length} segnali</span>
           </div>
           <div className="radar-list">
-            {alertBeds.length > 0 ? (
-              alertBeds.map(s => (
-                <button key={s.patient.id} type="button" className="radar-row" onClick={() => setPid(s.patient.id)}>
-                  <span className="radar-bed">L{s.patient.bed}</span>
-                  <span className="radar-alert-pills">
-                    {s.alerts.map((al, i) => (
-                      <span key={i} className={`radar-alert-pill ${al.crit ? 'crit' : ''}`}>{al.label}</span>
-                    ))}
-                  </span>
-                </button>
-              ))
-            ) : (
-              <div className="radar-empty">Nessun valore critico rilevato negli ultimi esami.</div>
+            {criticalBeds.map(s => (
+              <button key={`cr-${s.patient.id}`} type="button" className="radar-row" onClick={() => setPid(s.patient.id)}>
+                <span className="radar-bed">L{s.patient.bed}</span>
+                <span className="radar-alert-pills">
+                  {s.criticalAlerts.map((lbl, i) => (
+                    <span key={i} className="radar-alert-pill crit">{lbl}</span>
+                  ))}
+                </span>
+              </button>
+            ))}
+            {microNews24h.map((m, i) => (
+              <button key={`mn-${i}`} type="button" className="radar-row" onClick={() => setPid(m.patient.id)}>
+                <span className="radar-bed">L{m.patient.bed}</span>
+                <span className="radar-micro-pill"><Microscope size={9} /> Micro 24h</span>
+                <span className="radar-txt">
+                  <strong>{m.org}</strong> <span className="muted">({m.site})</span>
+                </span>
+              </button>
+            ))}
+            {criticalBeds.length === 0 && microNews24h.length === 0 && (
+              <div className="radar-empty">Nessun valore critico o nuova positività nelle ultime 24h.</div>
             )}
           </div>
         </div>
@@ -325,9 +379,9 @@ export const BedBoard = () => {
                 <div className="dc-kpi">
                   <span>Hb / Crea</span>
                   <strong>
-                    <span className={s.hb !== undefined && s.hb < 8.5 ? 'snap-crit' : ''}>{s.hb ?? '—'}</span>
+                    <span className={s.hb !== undefined && s.hb < 7.5 ? 'snap-crit' : ''}>{s.hb ?? '—'}</span>
                     <span className="muted"> / </span>
-                    <span className={s.crea !== undefined && s.crea > 2 ? 'snap-warn' : ''}>{s.crea ?? '—'}</span>
+                    <span className={s.crea !== undefined && s.crea >= 4 ? 'snap-crit' : s.crea !== undefined && s.crea > 2 ? 'snap-warn' : ''}>{s.crea ?? '—'}</span>
                   </strong>
                 </div>
               </div>

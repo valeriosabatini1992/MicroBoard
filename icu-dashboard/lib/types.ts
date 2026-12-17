@@ -105,6 +105,7 @@ export interface AntibioticTherapy {
 
 export interface DB {
   operator: string;
+  wardNotes?: string;
   patients: Patient[];
   samples: Sample[];
   antibiotics?: AntibioticTherapy[];

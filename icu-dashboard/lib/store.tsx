@@ -21,6 +21,7 @@ interface DashboardContextType {
   setPid: (pid: string | null) => void;
   setConfirmFree: (pid: string | null) => void;
   setOperator: (op: string) => void;
+  setWardNotes: (notes: string) => void;
   confirmSample: (sid: string, cat: CatType) => void;
   reopenSample: (sid: string) => void;
   startIsolation: (pid: string, type: string) => void;
@@ -158,6 +159,7 @@ export const DashboardProvider = ({ children }: { children: ReactNode }) => {
   const setPid = (pid: string | null) => updateUi({ pid, confirmFree: null });
   const setConfirmFree = (confirmFree: string | null) => updateUi({ confirmFree });
   const setOperator = (operator: string) => updateDb(d => { d.operator = operator; });
+  const setWardNotes = (wardNotes: string) => updateDb(d => { d.wardNotes = wardNotes; });
 
   const confirmSample = (sid: string, cat: CatType) => {
     updateDb(d => {
@@ -396,7 +398,7 @@ export const DashboardProvider = ({ children }: { children: ReactNode }) => {
 
   return (
     <DashboardContext.Provider value={{
-      db, ui, syncStatus, setTab, setPid, setConfirmFree, setOperator,
+      db, ui, syncStatus, setTab, setPid, setConfirmFree, setOperator, setWardNotes,
       confirmSample, reopenSample, startIsolation, stopIsolation,
       toggleNodx, freeBed, addSample, updateSample, deleteSample,
       addPatient, updatePatient, deletePatient,

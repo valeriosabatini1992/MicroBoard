@@ -3191,3 +3191,11 @@ th {
 .lis-mini-btn.con { border-color: #94a3b8; color: #475569; background: #f8fafc; }
 .lis-mini-btn.suggested { font-weight: 700; box-shadow: 0 0 0 1.5px currentColor; }
 .lis-cat-pill.con { background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; }
+
+/* ===== Note di reparto & Micro 24h nella Dashboard ===== */
+.ward-notes-view { flex: 1; font-size: 12px; line-height: 1.45; color: var(--ink); white-space: pre-wrap; background: #f8fafc; border: 1px solid #eef2f6; border-radius: 6px; padding: 7px 9px; cursor: pointer; min-height: 76px; max-height: 175px; overflow-y: auto; }
+.ward-notes-view:hover { border-color: #cbd5e1; }
+.ward-notes-view.empty { color: #94a3b8; font-style: italic; }
+.ward-notes-ta { width: 100%; border: 1px solid #0284c7; border-radius: 6px; padding: 6px 8px; font-family: inherit; font-size: 12px; line-height: 1.4; color: var(--ink); resize: vertical; background: #fff; }
+.ward-notes-ta:focus { outline: none; }
+.radar-micro-pill { display: inline-flex; align-items: center; gap: 3px; font-size: 9.5px; font-weight: 700; color: #6d28d9; background: #f5f3ff; border: 1px solid #ddd6fe; border-radius: 4px; padding: 1px 5px; white-space: nowrap; flex-shrink: 0; }
