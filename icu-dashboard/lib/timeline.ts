@@ -18,7 +18,7 @@ export function buildPatientTimeline(
   patient: Patient,
   dbSamples: Sample[],
   antibiotics: AntibioticTherapy[],
-  devices: PatientDevice[]
+  _devices: PatientDevice[] = []
 ): TimelineEvent[] {
   const events: TimelineEvent[] = [];
 
@@ -42,27 +42,6 @@ export function buildPatientTimeline(
       detail: patient.iso.reason || undefined,
       major: true,
     });
-  }
-
-  // Presidi (posizionamento e rimozione)
-  for (const d of devices) {
-    if (d.insertionDate) {
-      events.push({
-        id: `dev-in-${d.id}`,
-        date: d.insertionDate,
-        category: 'device',
-        title: `Posizionamento ${d.type}`,
-        detail: d.site || d.note || undefined,
-      });
-    }
-    if (d.removalDate) {
-      events.push({
-        id: `dev-out-${d.id}`,
-        date: d.removalDate,
-        category: 'device',
-        title: `Rimozione ${d.type}`,
-      });
-    }
   }
 
   // Terapie antibiotiche (avvio e sospensione)

@@ -54,8 +54,17 @@ function renderPatientSheet(p: Patient, db: DB, opts: HandoverPrintOptions): str
   };
 
   const timeline = opts.includeTimeline
-    ? buildPatientTimeline(p, samples, abx, (db.devices || []).filter(d => d.pid === p.id)).slice(0, opts.bedsPerPage === 2 ? 7 : 5)
+    ? buildPatientTimeline(p, samples, abx).slice(0, opts.bedsPerPage === 2 ? 7 : 5)
     : [];
+
+  const catColor: Record<string, string> = {
+    admit: '#0f172a',
+    micro: '#be123c',
+    abx: '#15803d',
+    iso: '#0f766e',
+    img: '#7c3aed',
+    manual: '#d97706',
+  };
 
   const sevLabel = sbar.severity === 'instabile' ? 'INSTABILE' : sbar.severity === 'stabile' ? 'STABILE' : 'DA OSSERVARE';
   const sevCls = sbar.severity === 'instabile' ? 'sev-crit' : sbar.severity === 'stabile' ? 'sev-ok' : 'sev-warn';
@@ -107,7 +116,7 @@ function renderPatientSheet(p: Patient, db: DB, opts: HandoverPrintOptions): str
         ${kpis.map(x => `<span class="kpi ${x.alert ? 'kpi-alert' : ''}"><small>${esc(x.k)}</small> <b>${esc(x.v)}</b></span>`).join('')}
       </div>
 
-      <div class="bs-body">
+      <div class="bs-body ${opts.includeTimeline ? 'has-tl' : ''}">
         <div class="bs-sbar">
           <div class="sbar-line"><span class="sl sl-s">S</span><div>${esc(sbar.situation || '—')}</div></div>
           <div class="sbar-line"><span class="sl sl-b">B</span><div>${esc(sbar.background || '—')}</div></div>
@@ -138,16 +147,25 @@ function renderPatientSheet(p: Patient, db: DB, opts: HandoverPrintOptions): str
             ${pendSamples.length ? `<div class="mut" style="margin-top:2px">In corso: ${pendSamples.map(s => esc(s.site)).join(', ')}</div>` : ''}
           </div>
         </aside>
-      </div>
 
-      ${opts.includeTimeline && timeline.length ? `
-        <div class="bs-timeline">
-          <span class="tl-lbl">TIMELINE</span>
-          <div class="tl-items">
-            ${timeline.map(ev => `<span class="tl-ev"><b>${shortDate(ev.date)}</b> ${esc(ev.title)}</span>`).join('<span class="tl-sep">·</span>')}
-          </div>
-        </div>
-      ` : ''}
+        ${opts.includeTimeline ? `
+          <aside class="bs-tl-col">
+            <div class="side-lbl">Timeline eventi</div>
+            ${timeline.length
+              ? `<div class="tl-vert">${timeline
+                  .map(
+                    ev => `
+                  <div class="tl-v-row">
+                    <span class="tl-v-date">${shortDate(ev.date)}</span>
+                    <span class="tl-v-dot" style="background:${catColor[ev.category] || '#64748b'}"></span>
+                    <span class="tl-v-txt"><b>${esc(ev.title)}</b></span>
+                  </div>`
+                  )
+                  .join('')}</div>`
+              : '<div class="mut">Nessun evento</div>'}
+          </aside>
+        ` : ''}
+      </div>
 
       ${opts.includeNotesSpace ? `
         <div class="bs-notes">
@@ -269,9 +287,12 @@ export function buildHandoverPrintHtml(patients: Patient[], db: DB, opts: Handov
   .bs-body {
     display: grid;
     grid-template-columns: 1.55fr 1fr;
-    gap: 3mm;
+    gap: 2.5mm;
     flex: 1;
     min-height: 0;
+  }
+  .bs-body.has-tl {
+    grid-template-columns: 1.45fr 0.92fr 0.92fr;
   }
   .bs-sbar { display: flex; flex-direction: column; gap: 1.5mm; }
   .sbar-line { display: flex; align-items: flex-start; gap: 4.5px; font-size: 8.3pt; }
@@ -300,14 +321,44 @@ export function buildHandoverPrintHtml(patients: Patient[], db: DB, opts: Handov
   .dev-pill { background: #f1f5f9; border: 0.5px solid #cbd5e1; border-radius: 3px; padding: 0 4px; font-size: 7.5pt; }
   .mdro-t { color: #6d28d9; font-weight: 700; font-size: 7.5pt; }
 
-  .bs-timeline {
-    display: flex; align-items: baseline; gap: 6px;
-    border-top: 0.6px solid #e2e8f0; padding-top: 1.5mm;
-    font-size: 7.6pt; color: #334155;
+  .bs-tl-col {
+    border-left: 0.8px solid #e2e8f0;
+    padding-left: 2.5mm;
+    display: flex;
+    flex-direction: column;
+    gap: 1.2mm;
+    font-size: 7.7pt;
   }
-  .tl-lbl { font-size: 6.8pt; font-weight: 800; letter-spacing: 0.06em; color: #0369a1; flex-shrink: 0; }
-  .tl-items { display: flex; flex-wrap: wrap; gap: 2px 5px; }
-  .tl-sep { color: #cbd5e1; }
+  .tl-vert {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    gap: 1.4mm;
+  }
+  .tl-v-row {
+    display: flex;
+    align-items: baseline;
+    gap: 4px;
+    line-height: 1.25;
+  }
+  .tl-v-date {
+    font-family: ui-monospace, "Cascadia Mono", Consolas, monospace;
+    font-size: 7pt;
+    color: #64748b;
+    width: 26px;
+    flex-shrink: 0;
+  }
+  .tl-v-dot {
+    width: 5.5px;
+    height: 5.5px;
+    border-radius: 50%;
+    flex-shrink: 0;
+    transform: translateY(-0.5px);
+  }
+  .tl-v-txt {
+    color: #1e293b;
+    min-width: 0;
+  }
 
   .bs-notes {
     margin-top: auto;

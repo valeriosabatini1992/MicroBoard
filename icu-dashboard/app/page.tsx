@@ -129,9 +129,7 @@ const ConsegnePlaceholder = ({ onOpenPrint }: { onOpenPrint: () => void }) => {
 
 const getShiftLabel = () => {
   const h = new Date().getHours();
-  if (h >= 7 && h < 14) return 'Turno Mattina';
-  if (h >= 14 && h < 20) return 'Turno Pomeriggio';
-  return 'Turno Notte';
+  return h >= 8 && h < 20 ? 'Turno Giorno (08–20)' : 'Turno Notte (20–08)';
 };
 
 const DashboardContent = () => {
