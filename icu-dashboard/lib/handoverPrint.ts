@@ -121,7 +121,16 @@ function renderPatientSheet(p: Patient, db: DB, opts: HandoverPrintOptions): str
           <div class="sbar-line"><span class="sl sl-s">S</span><div>${esc(sbar.situation || '—')}</div></div>
           <div class="sbar-line"><span class="sl sl-b">B</span><div>${esc(sbar.background || '—')}</div></div>
           <div class="sbar-line"><span class="sl sl-a">A</span><div>${esc(sbar.assessment || '—')}</div></div>
-          <div class="sbar-line"><span class="sl sl-r">R</span><div>${esc(sbar.recommendation || '—').replace(/\n/g, '<br/>')}</div></div>
+          <div class="sbar-line"><span class="sl sl-r">R</span><div>${
+            sbar.recommendation
+              ? sbar.recommendation
+                  .split('\n')
+                  .map(l => l.trim())
+                  .filter(Boolean)
+                  .map(l => `<div class="todo-line"><span class="todo-box">☐</span><span>${esc(l.replace(/^(\d+\)|[-•☐])\s*/, ''))}</span></div>`)
+                  .join('')
+              : '—'
+          }</div></div>
         </div>
 
         <aside class="bs-side">
@@ -305,6 +314,8 @@ export function buildHandoverPrintHtml(patients: Patient[], db: DB, opts: Handov
   .sl-b { background: #e2e8f0; color: #334155; }
   .sl-a { background: #fef3c7; color: #b45309; }
   .sl-r { background: #dcfce7; color: #15803d; }
+  .todo-line { display: flex; align-items: flex-start; gap: 4px; margin-bottom: 1.5px; }
+  .todo-box { font-size: 9pt; line-height: 1.1; color: #334155; flex-shrink: 0; }
 
   .bs-side {
     border-left: 0.8px solid #e2e8f0;

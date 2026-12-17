@@ -85,6 +85,8 @@ export interface Patient {
   hpi?: string;
   sbar?: HandoverSbar;
   clinicalEvents?: ManualClinicalEvent[];
+  timelineHiddenIds?: string[];
+  timelineOverrides?: Record<string, { date?: string; title?: string; detail?: string }>;
 }
 
 export interface AntibioticTherapy {

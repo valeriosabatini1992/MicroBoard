@@ -106,5 +106,20 @@ export function buildPatientTimeline(
     });
   }
 
-  return events.sort((a, b) => b.date.localeCompare(a.date));
+  const hidden = new Set(patient.timelineHiddenIds || []);
+  const overrides = patient.timelineOverrides || {};
+
+  return events
+    .filter(ev => !hidden.has(ev.id))
+    .map(ev => {
+      const ov = overrides[ev.id];
+      if (!ov) return ev;
+      return {
+        ...ev,
+        date: ov.date ?? ev.date,
+        title: ov.title ?? ev.title,
+        detail: ov.detail !== undefined ? ov.detail : ev.detail,
+      };
+    })
+    .sort((a, b) => b.date.localeCompare(a.date));
 }

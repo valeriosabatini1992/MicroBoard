@@ -3083,3 +3083,16 @@ th {
 .hp-bar-btn.sec { background: #1e293b; color: #e2e8f0; border: 1px solid #334155; }
 .hp-bar-btn.sec:hover { background: #334155; }
 .hp-preview-frame { flex: 1; width: 100%; border: none; background: #e2e8f0; }
+
+/* ===== Modifica e preset Timeline ===== */
+.tl-add-box { background: #f8fafc; border: 1px solid var(--line); border-radius: 7px; padding: 6px 8px; margin-bottom: 8px; }
+.tl-presets { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 4px; }
+.tl-preset-chip { background: #fff; border: 1px solid var(--line-strong); border-radius: 999px; padding: 1px 7px; font-size: 10.5px; color: #334155; cursor: pointer; }
+.tl-preset-chip:hover { border-color: #0284c7; color: #0369a1; background: #f0f9ff; }
+.tl-actions { display: inline-flex; align-items: center; gap: 2px; opacity: 0.45; transition: opacity 0.12s; flex-shrink: 0; }
+.tl-item:hover .tl-actions { opacity: 1; }
+.tl-ico-btn { background: none; border: none; color: #64748b; padding: 2px 3px; border-radius: 4px; cursor: pointer; display: inline-flex; align-items: center; }
+.tl-ico-btn:hover { background: #f1f5f9; color: #0f172a; }
+.tl-ico-btn.danger:hover { background: #ffe4e6; color: #be123c; }
+.tl-edit-row { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; padding: 4px 6px; background: #f0f9ff; border: 1px solid #bae6fd; border-radius: 6px; }
+.tl-edit-row input { border: 1px solid var(--line-strong); border-radius: 5px; padding: 2px 6px; font-size: 11px; background: #fff; }

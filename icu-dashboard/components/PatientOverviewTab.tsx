@@ -1,6 +1,6 @@
 'use client';
 import React, { useEffect, useMemo, useState } from 'react';
-import { Pencil, Trash2, Plus, Check, X, Pill, History, CalendarClock } from 'lucide-react';
+import { Pencil, Trash2, Plus, Check, X, Pill, History, CalendarClock, RotateCcw } from 'lucide-react';
 import { Patient, Sample, AntibioticTherapy, PatientDevice, HandoverSbar } from '@/lib/types';
 import { fmtDMY, daysSince, todayISO, CLASSIC_DEVICES } from '@/lib/logic';
 import { simulateEga, simulateLabs, getDemoNarrative } from '@/lib/lisSim';
@@ -79,6 +79,10 @@ export const PatientOverviewTab = ({
   const [showAddEv, setShowAddEv] = useState(false);
   const [evTitle, setEvTitle] = useState('');
   const [evDate, setEvDate] = useState(todayISO);
+  const [editingEvId, setEditingEvId] = useState<string | null>(null);
+  const [editEvDate, setEditEvDate] = useState('');
+  const [editEvTitle, setEditEvTitle] = useState('');
+  const [editEvDetail, setEditEvDetail] = useState('');
 
   // Sync drafts when switching patient
   useEffect(() => {
@@ -89,6 +93,7 @@ export const PatientOverviewTab = ({
     setEditingSbar(false);
     setShowAddDev(false);
     setShowAddEv(false);
+    setEditingEvId(null);
   }, [patient.id, effectivePmhx, effectiveHpi, effectiveSbar]);
 
   const activeAbx = useMemo(
@@ -166,10 +171,46 @@ export const PatientOverviewTab = ({
     setShowAddEv(false);
   };
 
-  const handleDeleteManualEvent = (manualId: string) => {
-    const next = (patient.clinicalEvents || []).filter(e => e.id !== manualId);
-    onUpdatePatient(patient.id, { clinicalEvents: next });
+  const handleDeleteTimelineEvent = (evId: string, manualId?: string) => {
+    if (manualId) {
+      const next = (patient.clinicalEvents || []).filter(e => e.id !== manualId);
+      onUpdatePatient(patient.id, { clinicalEvents: next });
+    } else {
+      const hidden = Array.from(new Set([...(patient.timelineHiddenIds || []), evId]));
+      onUpdatePatient(patient.id, { timelineHiddenIds: hidden });
+    }
+    if (editingEvId === evId) setEditingEvId(null);
   };
+
+  const handleStartEditEvent = (ev: { id: string; date: string; title: string; detail?: string }) => {
+    setEditingEvId(ev.id);
+    setEditEvDate(ev.date);
+    setEditEvTitle(ev.title);
+    setEditEvDetail(ev.detail || '');
+  };
+
+  const handleSaveEditEvent = (evId: string, manualId?: string) => {
+    if (!editEvTitle.trim()) return;
+    if (manualId) {
+      const next = (patient.clinicalEvents || []).map(e =>
+        e.id === manualId ? { ...e, date: editEvDate, title: editEvTitle.trim() } : e
+      );
+      onUpdatePatient(patient.id, { clinicalEvents: next });
+    } else {
+      const overrides = {
+        ...(patient.timelineOverrides || {}),
+        [evId]: { date: editEvDate, title: editEvTitle.trim(), detail: editEvDetail.trim() },
+      };
+      onUpdatePatient(patient.id, { timelineOverrides: overrides });
+    }
+    setEditingEvId(null);
+  };
+
+  const handleRestoreHiddenEvents = () => {
+    onUpdatePatient(patient.id, { timelineHiddenIds: [] });
+  };
+
+  const hiddenCount = (patient.timelineHiddenIds || []).length;
 
   const curSev = effectiveSbar.severity || 'osservare';
 
@@ -272,10 +313,10 @@ export const PatientOverviewTab = ({
 
           <div className="sbar-grid">
             {([
-              ['situation', 'S', 'Situazione', 'Quadro clinico attuale (ventilazione, emodinamica, sedazione, diuresi)...'],
-              ['background', 'B', 'Background', 'Decorso recente, interventi, risposte alle terapie degli ultimi giorni...'],
-              ['assessment', 'A', 'Assessment', 'Valutazione clinica e problemi attivi prioritari...'],
-              ['recommendation', 'R', 'Recommendation', 'Piano del turno, esami/consulenze da fare, "se succede X → fai Y"...'],
+              ['situation', 'S', 'Situazione', 'Quadro generale sintetico: chi è il paziente, giornata di TI, motivo ricovero e stato globale oggi...'],
+              ['background', 'B', 'Background', 'Contesto clinico e decorso essenziale fino a oggi (senza ripetere la lista antibiotici)...'],
+              ['assessment', 'A', 'Assessment', 'Valutazione clinica per apparati (Neuro, Resp, Emo, Renale/Bilancio, Infettivo/Febbre)...'],
+              ['recommendation', 'R', 'Recommendation', 'Piano operativo del turno (una voce per riga → casella ☐ in stampa) e "se succede X → fai Y"...'],
             ] as const).map(([key, letter, title, placeholder]) => (
               <div key={key} className="sbar-row">
                 <div className={`sbar-letter sbar-${letter.toLowerCase()}`}>{letter}</div>
@@ -497,46 +538,102 @@ export const PatientOverviewTab = ({
             <h3 style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
               <CalendarClock size={13} color="#0369a1" /> Timeline eventi rilevanti ({timeline.length})
             </h3>
-            <button type="button" className="ov-action-btn" onClick={() => setShowAddEv(v => !v)}>
-              <Plus size={11} /> Evento
-            </button>
+            <div style={{ display: 'flex', gap: 5 }}>
+              {hiddenCount > 0 && (
+                <button type="button" className="ov-action-btn" onClick={handleRestoreHiddenEvents} title="Ripristina eventi nascosti">
+                  <RotateCcw size={11} /> Ripristina ({hiddenCount})
+                </button>
+              )}
+              <button type="button" className="ov-action-btn" onClick={() => setShowAddEv(v => !v)}>
+                <Plus size={11} /> Evento
+              </button>
+            </div>
           </div>
 
           {showAddEv && (
-            <div className="ov-inline-add" style={{ marginBottom: 8 }}>
-              <input type="date" value={evDate} onChange={e => setEvDate(e.target.value)} />
-              <input
-                type="text"
-                placeholder="Es. Tracheostomia, Avvio CRRT, Broncoscopia..."
-                value={evTitle}
-                onChange={e => setEvTitle(e.target.value)}
-                style={{ flex: 1 }}
-              />
-              <button type="button" className="ov-action-btn primary" onClick={handleAddEventSubmit}>Aggiungi</button>
+            <div className="tl-add-box">
+              <div className="tl-presets">
+                {['Picco febbrile > 38.5 °C', 'Tracheostomia', 'Avvio CRRT', 'Estubazione', 'Re-IOT', 'Broncoscopia', 'Intervento chirurgico'].map(preset => (
+                  <button key={preset} type="button" className="tl-preset-chip" onClick={() => setEvTitle(preset)}>
+                    {preset}
+                  </button>
+                ))}
+              </div>
+              <div className="ov-inline-add">
+                <input type="date" value={evDate} onChange={e => setEvDate(e.target.value)} />
+                <input
+                  type="text"
+                  placeholder="Descrizione evento (es. Picco febbrile 38.8 °C → emocolture)..."
+                  value={evTitle}
+                  onChange={e => setEvTitle(e.target.value)}
+                  style={{ flex: 1 }}
+                />
+                <button type="button" className="ov-action-btn primary" onClick={handleAddEventSubmit}>Aggiungi</button>
+              </div>
             </div>
           )}
 
           <div className="tl-list">
-            {timeline.slice(0, 14).map(ev => (
-              <div key={ev.id} className="tl-item">
-                <span className="tl-date font-mono">{fmtDMY(ev.date).slice(0, 5)}</span>
-                <span className="tl-dot" style={{ background: CAT_DOT[ev.category] }} />
-                <div className="tl-body">
-                  <strong className={ev.major ? 'tl-major' : ''}>{ev.title}</strong>
-                  {ev.detail && <span className="muted"> — {ev.detail}</span>}
+            {timeline.slice(0, 16).map(ev => {
+              const isEditing = editingEvId === ev.id;
+              if (isEditing) {
+                return (
+                  <div key={ev.id} className="tl-edit-row">
+                    <input type="date" value={editEvDate} onChange={e => setEditEvDate(e.target.value)} />
+                    <input
+                      type="text"
+                      value={editEvTitle}
+                      onChange={e => setEditEvTitle(e.target.value)}
+                      placeholder="Titolo evento"
+                      style={{ flex: 1 }}
+                    />
+                    {!ev.manualId && (
+                      <input
+                        type="text"
+                        value={editEvDetail}
+                        onChange={e => setEditEvDetail(e.target.value)}
+                        placeholder="Dettaglio (opz.)"
+                        style={{ width: 130 }}
+                      />
+                    )}
+                    <button type="button" className="ov-action-btn primary" onClick={() => handleSaveEditEvent(ev.id, ev.manualId)} title="Salva">
+                      <Check size={11} />
+                    </button>
+                    <button type="button" className="ov-action-btn" onClick={() => setEditingEvId(null)} title="Annulla">
+                      <X size={11} />
+                    </button>
+                  </div>
+                );
+              }
+              return (
+                <div key={ev.id} className="tl-item">
+                  <span className="tl-date font-mono">{fmtDMY(ev.date).slice(0, 5)}</span>
+                  <span className="tl-dot" style={{ background: CAT_DOT[ev.category] }} />
+                  <div className="tl-body">
+                    <strong className={ev.major ? 'tl-major' : ''}>{ev.title}</strong>
+                    {ev.detail && <span className="muted"> — {ev.detail}</span>}
+                  </div>
+                  <div className="tl-actions">
+                    <button
+                      type="button"
+                      className="tl-ico-btn"
+                      onClick={() => handleStartEditEvent(ev)}
+                      title="Modifica evento"
+                    >
+                      <Pencil size={11} />
+                    </button>
+                    <button
+                      type="button"
+                      className="tl-ico-btn danger"
+                      onClick={() => handleDeleteTimelineEvent(ev.id, ev.manualId)}
+                      title={ev.manualId ? 'Elimina evento' : 'Nascondi dalla timeline'}
+                    >
+                      <Trash2 size={11} />
+                    </button>
+                  </div>
                 </div>
-                {ev.manualId && (
-                  <button
-                    type="button"
-                    className="ov-dev-x"
-                    onClick={() => handleDeleteManualEvent(ev.manualId!)}
-                    title="Elimina evento"
-                  >
-                    ×
-                  </button>
-                )}
-              </div>
-            ))}
+              );
+            })}
           </div>
         </section>
       </div>
