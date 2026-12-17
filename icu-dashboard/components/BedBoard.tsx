@@ -35,8 +35,7 @@ interface BedSummary {
   crea?: number;
   criticalAlerts: string[];
   recentMicro: { org: string; site: string; mdro?: string }[];
-  activeAbx: { id: string; drug: string; dosage: string }[];
-  activeDevices: { id: string; type: string }[];
+  activeAbx: { id: string; drug: string; dosage: string; days: number }[];
 }
 
 const SEV_LABEL: Record<NonNullable<HandoverSbar['severity']>, string> = {
@@ -83,8 +82,10 @@ export const BedBoard = () => {
     const occupied = [...db.patients].sort((a, b) => Number(a.bed) - Number(b.bed));
     return occupied.map(p => {
       const abx = (db.antibiotics || []).filter(a => a.pid === p.id);
-      const activeAbx = abx.filter(a => a.status === 'active');
-      const activeDevices = (db.devices || []).filter(d => d.pid === p.id && !d.removalDate);
+      const activeAbx = abx
+        .filter(a => a.status === 'active')
+        .sort((a, b) => b.startDate.localeCompare(a.startDate))
+        .map(a => ({ id: a.id, drug: a.drug, dosage: a.dosage, days: daysSince(a.startDate) + 1 }));
       const demo = getDemoNarrative(p, abx);
 
       const severity: NonNullable<HandoverSbar['severity']> =
@@ -162,10 +163,9 @@ export const BedBoard = () => {
         criticalAlerts,
         recentMicro,
         activeAbx,
-        activeDevices,
       };
     });
-  }, [db.patients, db.samples, db.antibiotics, db.devices]);
+  }, [db.patients, db.samples, db.antibiotics]);
 
   const freeBeds = useMemo(() => {
     const used = new Set(db.patients.map(p => Number(p.bed)));
@@ -435,17 +435,22 @@ export const BedBoard = () => {
                 s.situation && <div className="dc-sit muted">{s.situation}</div>
               )}
 
-              {/* Footer compatto: terapia antibiotica + presidi */}
+              {/* Footer compatto: terapia antibiotica con giorni di terapia */}
               <div className="dc-foot">
                 {s.activeAbx.length > 0 ? (
-                  <span className="dc-abx" title={s.activeAbx.map(a => `${a.drug} (${a.dosage})`).join(', ')}>
-                    <Pill size={10} /> <span className="dc-abx-txt">{s.activeAbx.map(a => a.drug).join(' · ')}</span>
+                  <span className="dc-abx full" title={s.activeAbx.map(a => `${a.drug} (${a.dosage}) · gg ${a.days}`).join(', ')}>
+                    <Pill size={10} />
+                    <span className="dc-abx-txt">
+                      {s.activeAbx.map((a, idx) => (
+                        <React.Fragment key={a.id}>
+                          {idx > 0 && ' · '}
+                          {a.drug} <em className="dc-abx-day">gg {a.days}</em>
+                        </React.Fragment>
+                      ))}
+                    </span>
                   </span>
                 ) : (
                   <span className="muted" style={{ fontSize: '10.5px' }}>Nessun antibiotico</span>
-                )}
-                {s.activeDevices.length > 0 && (
-                  <span className="dc-devs">{s.activeDevices.map(d => d.type).join(' · ')}</span>
                 )}
               </div>
             </button>

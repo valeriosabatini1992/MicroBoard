@@ -3578,3 +3578,6 @@ th {
 @media (max-width: 860px) {
   .sb-collapse-btn { display: none; }
 }
+
+.quiet-card .dc-abx.full { max-width: 100%; }
+.dc-abx-day { font-style: normal; font-size: 10px; font-weight: 600; color: #64748b; font-variant-numeric: tabular-nums; }
