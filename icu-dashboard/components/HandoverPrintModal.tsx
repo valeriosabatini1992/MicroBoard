@@ -1,8 +1,8 @@
 'use client';
-import React, { useEffect, useMemo, useState } from 'react';
-import { Printer, X, CheckSquare, Square } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Printer, X, CheckSquare, Square, ArrowLeft } from 'lucide-react';
 import { useDashboard } from '@/lib/store';
-import { openHandoverPrintPreview } from '@/lib/handoverPrint';
+import { buildHandoverPrintHtml } from '@/lib/handoverPrint';
 
 interface Props {
   open: boolean;
@@ -22,10 +22,13 @@ export const HandoverPrintModal = ({ open, onClose, shiftLabel }: Props) => {
   const [includePmhx, setIncludePmhx] = useState(true);
   const [includeTimeline, setIncludeTimeline] = useState(true);
   const [includeNotesSpace, setIncludeNotesSpace] = useState(true);
+  const [previewHtml, setPreviewHtml] = useState<string | null>(null);
+  const iframeRef = useRef<HTMLIFrameElement>(null);
 
   useEffect(() => {
     if (open) {
       setSelectedIds(occupied.map(p => p.id));
+      setPreviewHtml(null);
     }
   }, [open, occupied]);
 
@@ -47,18 +50,64 @@ export const HandoverPrintModal = ({ open, onClose, shiftLabel }: Props) => {
   const allSelected = selectedIds.length === occupied.length && occupied.length > 0;
   const pageCount = Math.ceil(selectedIds.length / bedsPerPage);
 
-  const handlePrint = () => {
+  const handleBuildPreview = () => {
     const chosen = occupied.filter(p => selectedIds.includes(p.id));
     if (!chosen.length) return;
-    openHandoverPrintPreview(chosen, db, {
+    const html = buildHandoverPrintHtml(chosen, db, {
       bedsPerPage,
       includePmhx,
       includeTimeline,
       includeNotesSpace,
       shiftLabel,
+      hideInternalToolbar: true,
     });
-    onClose();
+    setPreviewHtml(html);
   };
+
+  const handlePrintIframe = () => {
+    const win = iframeRef.current?.contentWindow;
+    if (win) {
+      win.focus();
+      win.print();
+    }
+  };
+
+  if (previewHtml) {
+    return (
+      <>
+        <div className="modal-backdrop" onClick={onClose} aria-hidden="true" />
+        <div className="hp-preview-shell" role="dialog" aria-modal="true" aria-label="Anteprima PDF consegne">
+          <div className="hp-preview-bar">
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <button type="button" className="hp-bar-btn sec" onClick={() => setPreviewHtml(null)}>
+                <ArrowLeft size={13} /> Modifica letti
+              </button>
+              <span className="hp-preview-meta">
+                <strong>Anteprima Consegne A4</strong>
+                <span>
+                  {selectedIds.length} {selectedIds.length === 1 ? 'letto' : 'letti'} · {pageCount} {pageCount === 1 ? 'foglio' : 'fogli'} ({bedsPerPage}/foglio)
+                </span>
+              </span>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <button type="button" className="hp-bar-btn primary" onClick={handlePrintIframe}>
+                <Printer size={13} /> Stampa / Salva PDF
+              </button>
+              <button type="button" className="hp-bar-btn sec" onClick={onClose} aria-label="Chiudi anteprima">
+                <X size={14} /> Chiudi
+              </button>
+            </div>
+          </div>
+          <iframe
+            ref={iframeRef}
+            title="Anteprima consegne A4"
+            className="hp-preview-frame"
+            srcDoc={previewHtml}
+          />
+        </div>
+      </>
+    );
+  }
 
   return (
     <>
@@ -157,7 +206,7 @@ export const HandoverPrintModal = ({ open, onClose, shiftLabel }: Props) => {
               type="button"
               className="btn small primary hp-print-btn"
               disabled={selectedIds.length === 0}
-              onClick={handlePrint}
+              onClick={handleBuildPreview}
             >
               <Printer size={13} /> Prepara PDF / Stampa
             </button>

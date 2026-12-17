@@ -15,6 +15,7 @@ export interface HandoverPrintOptions {
   includeTimeline: boolean;
   includeNotesSpace: boolean;
   shiftLabel: string;
+  hideInternalToolbar?: boolean;
 }
 
 const esc = (s: string | number | null | undefined) =>
@@ -335,6 +336,7 @@ export function buildHandoverPrintHtml(patients: Patient[], db: DB, opts: Handov
 </style>
 </head>
 <body>
+  ${opts.hideInternalToolbar ? '' : `
   <div class="toolbar">
     <div class="toolbar-info">
       <strong>Consegne Terapia Intensiva</strong>
@@ -344,7 +346,7 @@ export function buildHandoverPrintHtml(patients: Patient[], db: DB, opts: Handov
       <button class="tb-btn primary" onclick="window.print()">Stampa / Salva PDF</button>
       <button class="tb-btn sec" onclick="window.close()">Chiudi</button>
     </div>
-  </div>
+  </div>`}
   ${pages
     .map(
       (pagePatients, pi) => `
