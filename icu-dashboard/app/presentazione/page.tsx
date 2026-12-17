@@ -85,6 +85,7 @@ export default function PresentazionePage() {
           </Link>
           <nav className="lp-nav-links">
             <a href="#confronto">Prima e Dopo</a>
+            <a href="#stampa-pdf">Anteprima PDF</a>
             <a href="#funzioni">Funzionalità</a>
             <a href="#architettura">Integrazione</a>
             <Link href="/" className="lp-btn primary">
@@ -221,8 +222,204 @@ export default function PresentazionePage() {
         </div>
       </section>
 
-      {/* Funzionalità chiave */}
+      {/* Anteprima reale del PDF A4 delle Consegne */}
       <div className="lp-sec-alt">
+        <section id="stampa-pdf" className="lp-sec">
+          <div className="lp-sec-head">
+            <span className="lp-sec-kicker">Stampa Consegne A4</span>
+            <h2>Ecco come esce il PDF pronto per il giro letti</h2>
+            <p>
+              Niente più file Word spaginati: scegli i letti del turno e MicroBoard genera un PDF A4 pulito,
+              sempre impaginato a <strong>2 letti per foglio</strong>, pensato per guidare le consegne verbali.
+            </p>
+          </div>
+
+          <div className="lp-pdf-grid">
+            <div className="lp-pdf-points">
+              <div className="lp-pdf-pt">
+                <span className="lp-pdf-pt-ico"><Printer size={14} /></span>
+                <div>
+                  <h4>Massimo 2 letti per foglio A4</h4>
+                  <p>Ogni paziente ha mezza pagina dedicata con intestazione chiara, allergie, isolamenti e parametri chiave.</p>
+                </div>
+              </div>
+              <div className="lp-pdf-pt">
+                <span className="lp-pdf-pt-ico"><FileText size={14} /></span>
+                <div>
+                  <h4>SBAR con caselle ☐ e appuntamenti</h4>
+                  <p>Solo le azioni contrassegnate con ☐ diventano spuntabili a penna; gli esami programmati mostrano data e ora.</p>
+                </div>
+              </div>
+              <div className="lp-pdf-pt">
+                <span className="lp-pdf-pt-ico"><Activity size={14} /></span>
+                <div>
+                  <h4>Timeline verticale degli eventi salienti</h4>
+                  <p>Ingresso, avvio/stop antibiotici, isolamenti, positività MDRO e TC maggiori ordinati in verticale a colpo d&apos;occhio.</p>
+                </div>
+              </div>
+              <div className="lp-pdf-pt">
+                <span className="lp-pdf-pt-ico"><Users size={14} /></span>
+                <div>
+                  <h4>Zero intestazioni del browser + spazio note</h4>
+                  <p>Foglio pulito senza URL o intestazioni automatiche di stampa, con righe dedicate agli appunti a penna del turno.</p>
+                </div>
+              </div>
+            </div>
+
+            {/* Riproduzione fedele del foglio A4 stampato */}
+            <div className="lp-a4-frame">
+              <div className="lp-a4-sheet">
+                <div className="lp-a4-hdr">
+                  <strong>MICROBOARD · CONSEGNE TERAPIA INTENSIVA</strong>
+                  <span>Turno Giorno (08–20) · 18/12/26 · Pag. 1/5</span>
+                </div>
+
+                {/* Scheda A4 — Letto 1 */}
+                <div className="lp-a4-bed">
+                  <div className="lp-a4-bhead">
+                    <div className="lp-a4-bid">
+                      <span className="lp-a4-l">L1</span>
+                      <strong>TI-0417</strong>
+                      <span style={{ color: '#475569' }}>58M · G4</span>
+                      <span className="lp-a4-tag">SAPS 38</span>
+                      <span className="lp-a4-tag all">ALLERGIA: Penicilline</span>
+                    </div>
+                    <span className="lp-a4-sev ok">STABILE</span>
+                  </div>
+                  <div>
+                    <strong>Meningite pneumococcica</strong> — <span style={{ color: '#475569' }}><em>Remota:</em> Ipertensione in ACE-i, otite media ricorrente, Barthel 100.</span>
+                  </div>
+                  <div className="lp-a4-kpis">
+                    <span><small>P/F (30%)</small> <b>420</b></span>
+                    <span><small>Lac</small> <b>0.8</b></span>
+                    <span><small>pH</small> <b>7.38</b></span>
+                    <span><small>PCR</small> <b className="al">14.2</b></span>
+                    <span><small>WBC</small> <b>8.4</b></span>
+                    <span><small>Hb</small> <b>12.4</b></span>
+                    <span><small>Crea</small> <b>0.92</b></span>
+                    <span><small>Na/K</small> <b>139/4.1</b></span>
+                  </div>
+                  <div className="lp-a4-cols">
+                    <div className="lp-a4-sbar">
+                      <div className="lp-a4-sr"><span className="lp-a4-sl s">S</span><span>Uomo 58a, 4ª giornata di TI per meningite pneumococcica, stabile in miglioramento.</span></div>
+                      <div className="lp-a4-sr"><span className="lp-a4-sl b">B</span><span>Esordio con GCS 9 e liquor torbido; decorso senza complicanze emodinamiche.</span></div>
+                      <div className="lp-a4-sr"><span className="lp-a4-sl a">A</span><span>Neuro: risvegliabile, non deficit focali. Resp: O₂ bassi flussi. Emo: stabile. Infettivo: apiretico da 36h.</span></div>
+                      <div className="lp-a4-sr">
+                        <span className="lp-a4-sl r">R</span>
+                        <div>
+                          <div>☐ Finestra sedazione al mattino per GCS</div>
+                          <div><span className="lp-a4-sched">19/12 10:30</span>TC encefalo di controllo</div>
+                          <div>Se febbre &gt; 38.5 °C: BAL + emocolture</div>
+                        </div>
+                      </div>
+                    </div>
+                    <div className="lp-a4-side">
+                      <div>
+                        <div className="lp-a4-lbl">Terapia antibiotica (2)</div>
+                        <div><b>Ceftriaxone</b> 2g q12h <span style={{ color: '#64748b' }}>G4</span></div>
+                        <div><b>Vancomicina</b> 1g q12h <span style={{ color: '#64748b' }}>G4</span></div>
+                      </div>
+                      <div>
+                        <div className="lp-a4-lbl">Presidi</div>
+                        <div><span className="lp-a4-tag">CVC G4</span> <span className="lp-a4-tag">CV G4</span></div>
+                      </div>
+                      <div>
+                        <div className="lp-a4-lbl">Microbiologia</div>
+                        <div><b>K. pneumoniae</b> <span style={{ color: '#64748b' }}>(Rettale)</span> <b style={{ color: '#6d28d9' }}>KPC</b></div>
+                        <div style={{ color: '#64748b' }}>In corso: Emocoltura VP, CVC</div>
+                      </div>
+                    </div>
+                    <div className="lp-a4-side">
+                      <div className="lp-a4-lbl">Timeline eventi</div>
+                      <div className="lp-a4-tl">
+                        <div className="lp-a4-tlr"><span className="lp-a4-tld">17/12</span><span className="lp-a4-dot" style={{ background: '#7c3aed' }} /><span><b>TC encefalo</b></span></div>
+                        <div className="lp-a4-tlr"><span className="lp-a4-tld">16/12</span><span className="lp-a4-dot" style={{ background: '#be123c' }} /><span><b>Tampone KPC</b></span></div>
+                        <div className="lp-a4-tlr"><span className="lp-a4-tld">15/12</span><span className="lp-a4-dot" style={{ background: '#15803d' }} /><span><b>Avvio Ceftriaxone</b></span></div>
+                        <div className="lp-a4-tlr"><span className="lp-a4-tld">15/12</span><span className="lp-a4-dot" style={{ background: '#0f172a' }} /><span><b>Ingresso in TI</b></span></div>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="lp-a4-notes">
+                    <span>Note turno:</span>
+                    <div className="lp-a4-nlines"><span /><span /></div>
+                  </div>
+                </div>
+
+                {/* Scheda A4 — Letto 6 */}
+                <div className="lp-a4-bed">
+                  <div className="lp-a4-bhead">
+                    <div className="lp-a4-bid">
+                      <span className="lp-a4-l">L6</span>
+                      <strong>TI-0512</strong>
+                      <span style={{ color: '#475569' }}>72M · G5</span>
+                      <span className="lp-a4-tag">SAPS 58</span>
+                      <span className="lp-a4-tag air">IOT</span>
+                      <span className="lp-a4-tag iso">ISOL. CONTATTO</span>
+                    </div>
+                    <span className="lp-a4-sev warn">DA OSSERVARE</span>
+                  </div>
+                  <div>
+                    <strong>Shock settico da colangite acuta</strong> — <span style={{ color: '#475569' }}><em>Remota:</em> Colelitiasi, DM2, ipertensione, FA parossistica.</span>
+                  </div>
+                  <div className="lp-a4-kpis">
+                    <span><small>P/F (40%)</small> <b>245</b></span>
+                    <span><small>Lac</small> <b className="al">2.4</b></span>
+                    <span><small>pH</small> <b>7.36</b></span>
+                    <span><small>PCR</small> <b className="al">18.6</b></span>
+                    <span><small>WBC</small> <b className="al">13.8</b></span>
+                    <span><small>Hb</small> <b>10.2</b></span>
+                    <span><small>Crea</small> <b>1.65</b></span>
+                    <span><small>Na/K</small> <b>137/4.3</b></span>
+                  </div>
+                  <div className="lp-a4-cols">
+                    <div className="lp-a4-sbar">
+                      <div className="lp-a4-sr"><span className="lp-a4-sl s">S</span><span>Uomo 72a, 5ª giornata di TI per shock settico biliare post-ERCP, in svezzamento amine.</span></div>
+                      <div className="lp-a4-sr"><span className="lp-a4-sl b">B</span><span>Stent biliare all&apos;ingresso; emocolture VP e CVC positive per E. coli ESBL.</span></div>
+                      <div className="lp-a4-sr"><span className="lp-a4-sl a">A</span><span>Neuro: sedazione leggera. Resp: in IOT, scambi discreti. Emo: noradrenalina in scalaggio. Infettivo: apiretico 24h.</span></div>
+                      <div className="lp-a4-sr">
+                        <span className="lp-a4-sl r">R</span>
+                        <div>
+                          <div>☐ Completare svezzamento da noradrenalina</div>
+                          <div><span className="lp-a4-sched">19/12 10:00</span>Eco vie biliari di controllo</div>
+                        </div>
+                      </div>
+                    </div>
+                    <div className="lp-a4-side">
+                      <div>
+                        <div className="lp-a4-lbl">Terapia antibiotica (1)</div>
+                        <div><b>Meropenem</b> 1g q8h <span style={{ color: '#64748b' }}>G3</span></div>
+                      </div>
+                      <div>
+                        <div className="lp-a4-lbl">Presidi</div>
+                        <div><span className="lp-a4-tag">CVC G5</span> <span className="lp-a4-tag">Art G5</span></div>
+                      </div>
+                      <div>
+                        <div className="lp-a4-lbl">Microbiologia</div>
+                        <div><b>E. coli</b> <span style={{ color: '#64748b' }}>(VP + CVC)</span> <b style={{ color: '#6d28d9' }}>ESBL</b></div>
+                      </div>
+                    </div>
+                    <div className="lp-a4-side">
+                      <div className="lp-a4-lbl">Timeline eventi</div>
+                      <div className="lp-a4-tl">
+                        <div className="lp-a4-tlr"><span className="lp-a4-tld">16/12</span><span className="lp-a4-dot" style={{ background: '#15803d' }} /><span><b>Avvio Meropenem</b></span></div>
+                        <div className="lp-a4-tlr"><span className="lp-a4-tld">16/12</span><span className="lp-a4-dot" style={{ background: '#be123c' }} /><span><b>Emo VP/CVC ESBL</b></span></div>
+                        <div className="lp-a4-tlr"><span className="lp-a4-tld">14/12</span><span className="lp-a4-dot" style={{ background: '#0f172a' }} /><span><b>Ingresso in TI</b></span></div>
+                      </div>
+                    </div>
+                  </div>
+                  <div className="lp-a4-notes">
+                    <span>Note turno:</span>
+                    <div className="lp-a4-nlines"><span /><span /></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      {/* Funzionalità chiave */}
+      <div>
         <section id="funzioni" className="lp-sec">
           <div className="lp-sec-head">
             <span className="lp-sec-kicker">Progettato per l&apos;area critica</span>
