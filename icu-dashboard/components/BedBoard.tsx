@@ -48,6 +48,27 @@ const SEV_LABEL: Record<NonNullable<HandoverSbar['severity']>, string> = {
 const WARD_NOTES_PLACEHOLDER =
   'Dimissioni previste, ingressi attesi, pazienti nei reparti attenzionati...';
 
+const MED_ACRONYMS = /\b(vap|hiv|tbc|dcp|kpc|cre|mrsa|vre|esbl|hsv-1|hsv|ards|ecmo|crrt|iot|trk|cvc|picc|bal|tc|rx|rm|ega|ti|ps)\b/gi;
+
+/** Normalizza diagnosi tutte in MAIUSCOLO o tutte in minuscolo preservando gli acronimi medici */
+function normalizeDx(raw: string): string {
+  const s = (raw || '').trim();
+  if (!s) return '';
+  const letters = s.replace(/[^A-Za-zÀ-ÿ]/g, '');
+  const isAllUpper = letters.length > 4 && letters === letters.toUpperCase();
+  const isAllLower = letters.length > 4 && letters === letters.toLowerCase();
+  let out = s;
+  if (isAllUpper) {
+    out = s.toLowerCase();
+    out = out.charAt(0).toUpperCase() + out.slice(1);
+    out = out.replace(MED_ACRONYMS, m => m.toUpperCase());
+  } else if (isAllLower) {
+    out = s.charAt(0).toUpperCase() + s.slice(1);
+    out = out.replace(MED_ACRONYMS, m => m.toUpperCase());
+  }
+  return out;
+}
+
 export const BedBoard = () => {
   const { db, ui, setPid, setWardNotes } = useDashboard();
   const [todoTab, setTodoTab] = useState<'all' | 'scheduled' | 'todo'>('all');
@@ -348,7 +369,7 @@ export const BedBoard = () => {
 
               {/* Diagnosi + eventuali alert allergie/isolamento */}
               <div className="dc-dx">
-                <span>{p.summary}</span>
+                <span className="dc-dx-text" title={p.summary}>{normalizeDx(p.summary)}</span>
                 {((p.allergies && p.allergies.toLowerCase() !== 'nessuna') || (p.iso && p.iso.type.toLowerCase() !== 'standard')) && (
                   <div className="dc-sub-tags">
                     {p.allergies && p.allergies.toLowerCase() !== 'nessuna' && (

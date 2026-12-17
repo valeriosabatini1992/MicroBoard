@@ -1,6 +1,6 @@
 'use client';
-import React, { useState } from 'react';
-import { LayoutDashboard, Map as MapIcon, Microscope, ClipboardList, Search, Clock, Printer } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { LayoutDashboard, Map as MapIcon, Microscope, ClipboardList, Search, Clock, Printer, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
 import { HandoverPrintModal } from '@/components/HandoverPrintModal';
 import { DashboardProvider, useDashboard } from '@/lib/store';
 import { BedBoard } from '@/components/BedBoard';
@@ -24,6 +24,22 @@ const NAV_ITEMS: { id: NavId; label: string; icon: React.ComponentType<{ size?: 
 
 const Sidebar = () => {
   const { db, ui, syncStatus, setTab } = useDashboard();
+  const [collapsed, setCollapsed] = useState(false);
+
+  useEffect(() => {
+    try {
+      if (localStorage.getItem('microboard_sb_collapsed') === '1') setCollapsed(true);
+    } catch {}
+  }, []);
+
+  const toggleCollapsed = () => {
+    setCollapsed(prev => {
+      const next = !prev;
+      try { localStorage.setItem('microboard_sb_collapsed', next ? '1' : '0'); } catch {}
+      return next;
+    });
+  };
+
   const occupied = db.patients.length;
   const activeNav: NavId =
     ui.tab === 'queue' || ui.tab === 'mdro'
@@ -36,12 +52,29 @@ const Sidebar = () => {
     syncStatus === 'synced' ? 'Online · Sync attivo' : syncStatus === 'saving' ? 'Salvataggio...' : syncStatus === 'error' ? 'Errore cloud' : 'Offline';
 
   return (
-    <aside className="app-sidebar" aria-label="Navigazione principale">
+    <aside className={`app-sidebar ${collapsed ? 'collapsed' : ''}`} aria-label="Navigazione principale">
       <div className="sb-brand">
-        <span className="sb-eyebrow">TERAPIA INTENSIVA</span>
-        <div className="sb-logo">
-          Micro<span className="sb-logo-grad">Board</span>
-        </div>
+        {!collapsed ? (
+          <div>
+            <span className="sb-eyebrow">TERAPIA INTENSIVA</span>
+            <div className="sb-logo">
+              Micro<span className="sb-logo-grad">Board</span>
+            </div>
+          </div>
+        ) : (
+          <div className="sb-logo sb-logo-mini" title="MicroBoard · Terapia Intensiva">
+            M<span className="sb-logo-grad">B</span>
+          </div>
+        )}
+        <button
+          type="button"
+          className="sb-collapse-btn"
+          onClick={toggleCollapsed}
+          title={collapsed ? 'Espandi barra laterale' : 'Comprimi barra laterale'}
+          aria-label={collapsed ? 'Espandi barra laterale' : 'Comprimi barra laterale'}
+        >
+          {collapsed ? <PanelLeftOpen size={15} /> : <PanelLeftClose size={15} />}
+        </button>
       </div>
 
       <nav className="sb-nav">
@@ -54,24 +87,34 @@ const Sidebar = () => {
               type="button"
               className={`sb-item ${isActive ? 'active' : ''}`}
               aria-current={isActive ? 'page' : undefined}
+              title={collapsed ? item.label : undefined}
               onClick={() => setTab(item.id)}
             >
-              <Icon size={16} />
-              <span>{item.label}</span>
+              <Icon size={17} />
+              {!collapsed && <span>{item.label}</span>}
             </button>
           );
         })}
       </nav>
 
       <div className="sb-footer">
-        <div className="sb-occ">
-          <span>Posti letto occupati</span>
-          <strong>{occupied} / {BEDS}</strong>
-        </div>
-        <div className="sb-sync">
-          <span className="sb-dot" style={{ background: syncDot }} />
-          <span>{syncText}</span>
-        </div>
+        {!collapsed ? (
+          <>
+            <div className="sb-occ">
+              <span>Posti letto occupati</span>
+              <strong>{occupied} / {BEDS}</strong>
+            </div>
+            <div className="sb-sync">
+              <span className="sb-dot" style={{ background: syncDot }} />
+              <span>{syncText}</span>
+            </div>
+          </>
+        ) : (
+          <div className="sb-footer-mini" title={`${occupied}/${BEDS} letti · ${syncText}`}>
+            <span className="sb-dot" style={{ background: syncDot }} />
+            <strong>{occupied}/{BEDS}</strong>
+          </div>
+        )}
       </div>
     </aside>
   );

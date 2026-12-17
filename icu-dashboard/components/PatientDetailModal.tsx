@@ -4,7 +4,7 @@ import { useDashboard } from '@/lib/store';
 import { BEDS, fmt, fmtDMY, daysSince, isPendingCulture, todayISO, CLASSIC_DEVICES, ORGS, calculateSaps2Mortality, PCR_RESISTANCE_GENES, getMdroForGenes, COMMON_ALLERGIES, isCommensal } from '@/lib/logic';
 import { CatType, Sample, AntibioticTherapy, PatientDevice } from '@/lib/types';
 import { Chip } from './DashboardComponents';
-import { Pencil, Trash2, Pill, History, Clock, RotateCcw, Calculator, Plus, FileDown } from 'lucide-react';
+import { Pencil, Trash2, Pill, History, Clock, RotateCcw, Calculator, Plus, FileDown, MoreHorizontal } from 'lucide-react';
 import { generatePatientPdfReport } from '@/lib/pdfReport';
 import { LabResultsPanel } from './LabResultsPanel';
 import { EgaPanel } from './EgaPanel';
@@ -48,11 +48,13 @@ export const PatientDetailModal = () => {
   const [quickMdro, setQuickMdro] = useState('');
   const [quickGenes, setQuickGenes] = useState<string[]>([]);
   const [confirmDeletePatient, setConfirmDeletePatient] = useState(false);
+  const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const [showAbxHistory, setShowAbxHistory] = useState(false);
   const [examTab, setExamTab] = useState<'overview' | 'lab' | 'ega' | 'special' | 'micro' | 'rad'>('overview');
 
   useEffect(() => {
     setExamTab('overview');
+    setMoreMenuOpen(false);
   }, [ui.pid]);
 
   // Device Management State
@@ -588,16 +590,6 @@ export const PatientDetailModal = () => {
                 </div>
 
                 <div className="p-modal-header-actions">
-                  <button 
-                    type="button" 
-                    className="btn small p-btn-report"
-                    onClick={handleDownloadPdfReport}
-                    title="Scarica relazione microbiologica e infettivologica in PDF"
-                  >
-                    <FileDown size={13} style={{ verticalAlign: 'middle', marginRight: '4px' }} />
-                    Report
-                  </button>
-
                   {!isLisMicroBed(currentPatient.bed) && (
                     <button 
                       type="button" 
@@ -623,56 +615,80 @@ export const PatientDetailModal = () => {
                     + Antibiotico
                   </button>
 
-                  {/* Pulsante Modifica Paziente */}
-                  <button 
-                    type="button" 
-                    className="btn small p-btn-edit"
-                    onClick={() => {
-                      document.dispatchEvent(new CustomEvent('open-edit-patient-modal', { detail: { patient: currentPatient } }));
-                    }}
-                    title="Modifica anagrafica, letto e diagnosi del paziente"
-                  >
-                    <Pencil size={13} style={{ verticalAlign: 'middle', marginRight: '4px' }} />
-                    Modifica
-                  </button>
-
-                  {/* Pulsante Cestino / Elimina Paziente */}
-                  {confirmDeletePatient ? (
-                    <div style={{ display: 'flex', gap: '4px', alignItems: 'center' }}>
-                      <button 
-                        type="button" 
-                        className="btn small danger" 
-                        onClick={() => {
-                          deletePatient(currentPatient.id);
-                          setConfirmDeletePatient(false);
-                        }}
-                      >
-                        Conferma elimina
-                      </button>
-                      <button 
-                        type="button" 
-                        className="btn small" 
-                        onClick={() => setConfirmDeletePatient(false)}
-                      >
-                        Annulla
-                      </button>
-                    </div>
-                  ) : (
-                    <button 
-                      type="button" 
-                      className="btn small danger p-btn-delete" 
-                      onClick={() => setConfirmDeletePatient(true)}
-                      title="Elimina paziente e libera il letto (Cestino)"
+                  {/* Menu azioni secondarie (⋯): Report PDF, Modifica, Elimina */}
+                  <div className="p-more-wrap">
+                    <button
+                      type="button"
+                      className="p-more-btn"
+                      onClick={() => { setMoreMenuOpen(v => !v); setConfirmDeletePatient(false); }}
+                      aria-expanded={moreMenuOpen}
+                      aria-label="Altre azioni paziente"
+                      title="Report PDF, Modifica anagrafica, Elimina"
                     >
-                      <Trash2 size={13} style={{ verticalAlign: 'middle', marginRight: '4px' }} />
-                      Elimina
+                      <MoreHorizontal size={16} />
                     </button>
-                  )}
+
+                    {moreMenuOpen && (
+                      <div className="p-more-menu" role="menu">
+                        <button
+                          type="button"
+                          className="p-more-item"
+                          onClick={() => { setMoreMenuOpen(false); handleDownloadPdfReport(); }}
+                        >
+                          <FileDown size={13} /> Scarica Report PDF
+                        </button>
+                        <button
+                          type="button"
+                          className="p-more-item"
+                          onClick={() => {
+                            setMoreMenuOpen(false);
+                            document.dispatchEvent(new CustomEvent('open-edit-patient-modal', { detail: { patient: currentPatient } }));
+                          }}
+                        >
+                          <Pencil size={13} /> Modifica anagrafica
+                        </button>
+                        <div className="p-more-sep" />
+                        {confirmDeletePatient ? (
+                          <div className="p-more-confirm">
+                            <span>Liberare il letto?</span>
+                            <div style={{ display: 'flex', gap: 4 }}>
+                              <button
+                                type="button"
+                                className="lis-mini-btn sig"
+                                onClick={() => {
+                                  deletePatient(currentPatient.id);
+                                  setConfirmDeletePatient(false);
+                                  setMoreMenuOpen(false);
+                                }}
+                              >
+                                Conferma
+                              </button>
+                              <button
+                                type="button"
+                                className="lis-mini-btn"
+                                onClick={() => setConfirmDeletePatient(false)}
+                              >
+                                Annulla
+                              </button>
+                            </div>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            className="p-more-item danger"
+                            onClick={() => setConfirmDeletePatient(true)}
+                          >
+                            <Trash2 size={13} /> Elimina / Libera letto
+                          </button>
+                        )}
+                      </div>
+                    )}
+                  </div>
 
                   <button 
                     type="button" 
                     className="btn-close-modal" 
-                    onClick={() => { setPid(null); setConfirmFree(null); setConfirmDeletePatient(false); }}
+                    onClick={() => { setPid(null); setConfirmFree(null); setConfirmDeletePatient(false); setMoreMenuOpen(false); }}
                     aria-label="Chiudi finestra"
                   >
                     ✕
@@ -1034,6 +1050,7 @@ export const PatientDetailModal = () => {
                     );
                   })}
                 </div>
+                <div key={examTab} className="tab-fade-in">
                 {examTab === 'overview' && (
                   <PatientOverviewTab
                     patient={currentPatient}
@@ -1425,6 +1442,7 @@ export const PatientDetailModal = () => {
                   </div>
                 )}
                 </>)}
+                </div>
               </div>
             </>
           ) : (

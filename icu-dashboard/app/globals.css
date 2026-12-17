@@ -3466,3 +3466,115 @@ th {
     transform: none !important;
   }
 }
+
+/* ===== Sidebar comprimibile (224px ↔ 64px), Menu ⋯, Blur Modale, Tab Fade & Piantina allineata ===== */
+.app-sidebar { transition: width 0.2s cubic-bezier(0.22, 1, 0.36, 1), padding 0.2s ease; }
+.sb-brand { display: flex; align-items: flex-start; justify-content: space-between; gap: 6px; }
+.sb-collapse-btn {
+  background: transparent;
+  border: 1px solid rgba(148, 163, 184, 0.16);
+  color: #94a3b8;
+  border-radius: 7px;
+  padding: 5px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.14s, color 0.14s, border-color 0.14s;
+  flex-shrink: 0;
+}
+.sb-collapse-btn:hover { background: rgba(255, 255, 255, 0.08); color: #ffffff; border-color: rgba(148, 163, 184, 0.35); }
+.app-sidebar.collapsed { width: 64px; padding: 18px 8px 14px; }
+.app-sidebar.collapsed .sb-brand { flex-direction: column; align-items: center; padding: 0 0 18px; gap: 10px; }
+.sb-logo-mini { font-size: 20px; letter-spacing: -0.04em; }
+.app-sidebar.collapsed .sb-item { justify-content: center; padding: 10px; }
+.sb-footer-mini { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 10.5px; color: #f8fafc; font-variant-numeric: tabular-nums; }
+
+/* Backdrop modale con leggero blur + menu ⋯ */
+.modal-backdrop { backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); }
+.p-more-wrap { position: relative; }
+.p-more-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 28px;
+  background: #ffffff;
+  border: 1px solid var(--line-strong);
+  border-radius: 7px;
+  color: #475569;
+  cursor: pointer;
+  transition: background 0.14s, color 0.14s, border-color 0.14s;
+}
+.p-more-btn:hover { background: #f8fafc; color: #0f172a; border-color: #94a3b8; }
+.p-more-menu {
+  position: absolute;
+  top: calc(100% + 5px);
+  right: 0;
+  min-width: 196px;
+  background: #ffffff;
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  border-radius: 9px;
+  padding: 4px;
+  box-shadow: 0 12px 32px -6px rgba(15, 23, 42, 0.18), 0 4px 10px -2px rgba(15, 23, 42, 0.08);
+  z-index: 120;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  animation: tabFadeIn 0.14s ease-out;
+}
+.p-more-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  background: transparent;
+  border: none;
+  border-radius: 6px;
+  padding: 7px 10px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: #1e293b;
+  text-align: left;
+  cursor: pointer;
+}
+.p-more-item:hover { background: #f1f5f9; }
+.p-more-item.danger { color: #be123c; }
+.p-more-item.danger:hover { background: #fff1f2; }
+.p-more-sep { height: 1px; background: #f1f5f9; margin: 3px 4px; }
+.p-more-confirm { padding: 6px 8px; display: flex; flex-direction: column; gap: 6px; font-size: 11.5px; font-weight: 600; color: #be123c; }
+
+/* Micro-transizione cambio tab */
+@keyframes tabFadeIn {
+  from { opacity: 0; transform: translateY(3px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.tab-fade-in { animation: tabFadeIn 0.16s cubic-bezier(0.22, 1, 0.36, 1); }
+.exam-tab { transition: color 0.15s ease, border-color 0.18s ease; }
+
+/* Diagnosi normalizzata e uniforme sulle card Dashboard */
+.dc-dx-text {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  min-height: 1.3em;
+}
+
+/* Allineamento estetico Piantina di reparto alla palette Quiet UI */
+.ward-map-viewport {
+  background: #ffffff !important;
+  border: 1px solid rgba(15, 23, 42, 0.08) !important;
+  border-radius: 12px !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 14px -4px rgba(15, 23, 42, 0.06) !important;
+}
+.ward-legend-card {
+  background: #ffffff !important;
+  border: 1px solid rgba(15, 23, 42, 0.08) !important;
+  border-radius: 12px !important;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 14px -4px rgba(15, 23, 42, 0.06) !important;
+}
+
+@media (max-width: 860px) {
+  .sb-collapse-btn { display: none; }
+}
