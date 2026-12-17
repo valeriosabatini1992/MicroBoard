@@ -11,7 +11,6 @@ import { MdroList } from '@/components/MdroList';
 import { PatientDetailModal } from '@/components/PatientDetailModal';
 import { Modals } from '@/components/Modals';
 import { Saps2CalculatorModal } from '@/components/Saps2CalculatorModal';
-import { AuthGate } from '@/components/AuthGate';
 import { BEDS, isPendingCulture, todayISO, fmtDMY } from '@/lib/logic';
 
 type NavId = 'beds' | 'map' | 'micro' | 'consegne';
@@ -270,10 +269,8 @@ const DashboardContent = () => {
 
 export default function Page() {
   return (
-    <AuthGate>
-      <DashboardProvider>
-        <DashboardContent />
-      </DashboardProvider>
-    </AuthGate>
+    <DashboardProvider>
+      <DashboardContent />
+    </DashboardProvider>
   );
 }
