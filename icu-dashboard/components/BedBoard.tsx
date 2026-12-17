@@ -242,16 +242,16 @@ export const BedBoard = () => {
         {/* Pannello 2: Agenda eventi schedulati & To-do del turno */}
         <div className="radar-box">
           <div className="radar-head">
-            <span className="radar-title"><CheckSquare size={13} color="#0369a1" /> Agenda & To-do</span>
-            <div className="lis-filter-group">
-              <button type="button" className={`lis-filter-btn ${todoTab === 'all' ? 'active' : ''}`} onClick={() => setTodoTab('all')}>
-                Tutti ({scheduledAll.length + todosAll.length})
+            <span className="radar-title"><CheckSquare size={14} strokeWidth={2} color="#475569" /> Agenda & To-do</span>
+            <div className="quiet-seg">
+              <button type="button" className={`quiet-seg-btn ${todoTab === 'all' ? 'active' : ''}`} onClick={() => setTodoTab('all')}>
+                Tutti <span>{scheduledAll.length + todosAll.length}</span>
               </button>
-              <button type="button" className={`lis-filter-btn ${todoTab === 'scheduled' ? 'active' : ''}`} onClick={() => setTodoTab('scheduled')}>
-                Agenda ({scheduledAll.length})
+              <button type="button" className={`quiet-seg-btn ${todoTab === 'scheduled' ? 'active' : ''}`} onClick={() => setTodoTab('scheduled')}>
+                Agenda <span>{scheduledAll.length}</span>
               </button>
-              <button type="button" className={`lis-filter-btn ${todoTab === 'todo' ? 'active' : ''}`} onClick={() => setTodoTab('todo')}>
-                To-do ({todosAll.length})
+              <button type="button" className={`quiet-seg-btn ${todoTab === 'todo' ? 'active' : ''}`} onClick={() => setTodoTab('todo')}>
+                To-do <span>{todosAll.length}</span>
               </button>
             </div>
           </div>
@@ -323,44 +323,49 @@ export const BedBoard = () => {
             <button
               key={p.id}
               type="button"
-              className={`dash-card sev-border-${s.severity} ${ui.pid === p.id ? 'selected' : ''}`}
+              className={`dash-card quiet-card sev-${s.severity} ${ui.pid === p.id ? 'selected' : ''}`}
               onClick={() => setPid(p.id)}
             >
               {/* Header card */}
               <div className="dc-head">
                 <div className="dc-id">
+                  <span className={`sev-dot ${s.severity}`} title={SEV_LABEL[s.severity]} />
                   <span className="dc-bed">L{p.bed}</span>
                   <strong className="dc-code">{p.code}</strong>
                   <span className="dc-meta">{p.age}{p.sex} · gg {s.los}</span>
                 </div>
                 <div className="dc-tags">
                   {p.airway && (
-                    <span className={`clin-tag ${p.airway === 'TRK' ? 'trk' : 'iot'}`}>
+                    <span className="quiet-tag" title={`Via aerea: ${p.airway}`}>
                       <Wind size={10} /> {p.airway}
                     </span>
                   )}
-                  <span className={`radar-sev ${s.severity}`}>{SEV_LABEL[s.severity]}</span>
+                  {s.severity === 'instabile' && (
+                    <span className="loud-pill crit">Instabile</span>
+                  )}
                 </div>
               </div>
 
               {/* Diagnosi + eventuali alert allergie/isolamento */}
               <div className="dc-dx">
                 <span>{p.summary}</span>
-                <div className="dc-sub-tags">
-                  {p.allergies && p.allergies.toLowerCase() !== 'nessuna' && (
-                    <span className="clin-tag allergy"><AlertTriangle size={9} /> All: {p.allergies}</span>
-                  )}
-                  {p.iso && p.iso.type.toLowerCase() !== 'standard' && (
-                    <span className="clin-tag iso"><ShieldAlert size={9} /> Isol. {p.iso.type.toLowerCase()}</span>
-                  )}
-                </div>
+                {((p.allergies && p.allergies.toLowerCase() !== 'nessuna') || (p.iso && p.iso.type.toLowerCase() !== 'standard')) && (
+                  <div className="dc-sub-tags">
+                    {p.allergies && p.allergies.toLowerCase() !== 'nessuna' && (
+                      <span className="loud-pill crit"><AlertTriangle size={9} /> All: {p.allergies}</span>
+                    )}
+                    {p.iso && p.iso.type.toLowerCase() !== 'standard' && (
+                      <span className="loud-pill iso"><ShieldAlert size={9} /> Isol. {p.iso.type.toLowerCase()}</span>
+                    )}
+                  </div>
+                )}
               </div>
 
-              {/* 4 Parametri chiave (P/F, Lattati, PCR, Hb/Crea) */}
-              <div className="dc-kpis">
+              {/* 4 Parametri chiave direttamente su bianco, separati da hairline */}
+              <div className="dc-kpis quiet-kpis">
                 <div className="dc-kpi">
                   <span>P/F {s.fio2 ? `(${s.fio2}%)` : ''}</span>
-                  <strong className={s.pf !== undefined ? (s.pf < 150 ? 'snap-crit' : s.pf < 300 ? 'snap-warn' : 'snap-ok') : ''}>
+                  <strong className={s.pf !== undefined ? (s.pf < 150 ? 'snap-crit' : s.pf < 250 ? 'snap-warn' : '') : ''}>
                     {s.pf ?? '—'}
                   </strong>
                 </div>
@@ -372,7 +377,7 @@ export const BedBoard = () => {
                 </div>
                 <div className="dc-kpi">
                   <span>PCR</span>
-                  <strong className={s.pcr !== undefined && s.pcr > 10 ? 'snap-warn' : ''}>
+                  <strong className={s.pcr !== undefined && s.pcr > 15 ? 'snap-warn' : ''}>
                     {s.pcr ?? '—'}{s.pcrTrend === 'up' ? ' ↑' : s.pcrTrend === 'down' ? ' ↓' : ''}
                   </strong>
                 </div>
@@ -381,7 +386,7 @@ export const BedBoard = () => {
                   <strong>
                     <span className={s.hb !== undefined && s.hb < 7.5 ? 'snap-crit' : ''}>{s.hb ?? '—'}</span>
                     <span className="muted"> / </span>
-                    <span className={s.crea !== undefined && s.crea >= 4 ? 'snap-crit' : s.crea !== undefined && s.crea > 2 ? 'snap-warn' : ''}>{s.crea ?? '—'}</span>
+                    <span className={s.crea !== undefined && s.crea >= 4 ? 'snap-crit' : ''}>{s.crea ?? '—'}</span>
                   </strong>
                 </div>
               </div>

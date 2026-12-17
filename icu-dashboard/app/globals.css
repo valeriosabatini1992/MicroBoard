@@ -3199,3 +3199,152 @@ th {
 .ward-notes-ta { width: 100%; border: 1px solid #0284c7; border-radius: 6px; padding: 6px 8px; font-family: inherit; font-size: 12px; line-height: 1.4; color: var(--ink); resize: vertical; background: #fff; }
 .ward-notes-ta:focus { outline: none; }
 .radar-micro-pill { display: inline-flex; align-items: center; gap: 3px; font-size: 9.5px; font-weight: 700; color: #6d28d9; background: #f5f3ff; border: 1px solid #ddd6fe; border-radius: 4px; padding: 1px 5px; white-space: nowrap; flex-shrink: 0; }
+
+/* ===== Quiet UI, Loud Alerts — Dashboard Clinica Premium ===== */
+.app-shell { background: #f6f7f9; }
+.app-content { padding: 18px 24px 28px; }
+.icu-dash { max-width: 1520px; margin: 0 auto; gap: 18px; }
+
+/* Fascia superiore proporzionata (1fr / 1.45fr / 0.9fr), senza scatole dentro scatole */
+.dash-radar-grid { grid-template-columns: 1fr 1.45fr 0.9fr; gap: 14px; }
+.radar-box {
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  padding: 13px 15px;
+  gap: 10px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+}
+.radar-title { font-size: 12.5px; font-weight: 600; color: #0f172a; letter-spacing: -0.01em; }
+.radar-list { gap: 0; max-height: 158px; scrollbar-width: thin; scrollbar-color: #e2e8f0 transparent; }
+.radar-list::-webkit-scrollbar { width: 4px; }
+.radar-list::-webkit-scrollbar-thumb { background: #e2e8f0; border-radius: 4px; }
+.radar-row {
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid #f1f5f9;
+  border-radius: 0;
+  padding: 6px 4px;
+  gap: 8px;
+}
+.radar-row:last-child { border-bottom: none; }
+.radar-row:hover { background: #f8fafc; border-color: #f1f5f9; }
+.radar-bed {
+  background: #f1f5f9;
+  color: #0f172a;
+  font-weight: 700;
+  font-size: 10.5px;
+  padding: 1px 6px;
+  border-radius: 5px;
+}
+.ward-notes-view {
+  background: transparent;
+  border: none;
+  padding: 2px 0;
+  min-height: 68px;
+  max-height: 158px;
+  font-size: 12.5px;
+  color: #334155;
+}
+.ward-notes-view:hover { border-color: transparent; }
+
+/* Filtro minimalista a testo per Agenda & To-do */
+.quiet-seg { display: inline-flex; gap: 2px; background: #f1f5f9; padding: 2px; border-radius: 7px; }
+.quiet-seg-btn {
+  border: none;
+  background: transparent;
+  padding: 2px 8px;
+  border-radius: 5px;
+  font-size: 11px;
+  font-weight: 500;
+  color: #64748b;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+.quiet-seg-btn span { font-size: 10px; opacity: 0.75; font-variant-numeric: tabular-nums; }
+.quiet-seg-btn.active { background: #ffffff; color: #0f172a; font-weight: 600; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06); }
+
+/* Griglia Letti equilibrata (max 5 colonne su ultrawide, 4 su desktop, 3 su laptop) */
+.dash-beds-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+@media (min-width: 1640px) { .dash-beds-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+@media (max-width: 1260px) { .dash-beds-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 900px) { .dash-beds-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .dash-beds-grid { grid-template-columns: 1fr; } }
+
+/* Card clinica pulita: niente barra spessa a sinistra, solo pallino + tipografia nitida */
+.dash-card.quiet-card {
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  border-left: 1px solid #e5e7eb;
+  border-radius: 12px;
+  padding: 14px 15px 12px;
+  gap: 9px;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.03);
+}
+.dash-card.quiet-card:hover {
+  border-color: #cbd5e1;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+  transform: translateY(-1px);
+}
+.dash-card.quiet-card.sev-instabile { border-color: #fda4af; background: #fffefe; }
+
+.sev-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; align-self: center; }
+.sev-dot.stabile { background: #10b981; }
+.sev-dot.osservare { background: #f59e0b; }
+.sev-dot.instabile { background: #e11d48; box-shadow: 0 0 0 3px rgba(225, 29, 72, 0.14); }
+
+.quiet-card .dc-bed { font-size: 14px; font-weight: 800; color: #0f172a; }
+.quiet-card .dc-code { font-size: 12.5px; font-weight: 600; color: #334155; }
+.quiet-card .dc-meta { font-size: 11px; color: #94a3b8; }
+.quiet-card .dc-dx { font-size: 13px; font-weight: 600; color: #0f172a; letter-spacing: -0.01em; }
+
+.quiet-tag { display: inline-flex; align-items: center; gap: 3px; font-size: 10px; font-weight: 600; color: #475569; background: #f1f5f9; padding: 1px 6px; border-radius: 5px; }
+.loud-pill { display: inline-flex; align-items: center; gap: 3px; font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 5px; }
+.loud-pill.crit { background: #fff1f2; color: #be123c; border: 1px solid #fecdd3; }
+.loud-pill.iso { background: #f0fdfa; color: #0f766e; border: 1px solid #ccfbf1; }
+
+/* KPI nudi su bianco separati da hairline verticali */
+.dc-kpis.quiet-kpis {
+  background: transparent;
+  border: none;
+  border-top: 1px solid #f1f5f9;
+  border-bottom: 1px solid #f1f5f9;
+  border-radius: 0;
+  padding: 7px 0;
+  gap: 0;
+}
+.quiet-kpis .dc-kpi { padding: 0 8px; border-right: 1px solid #f1f5f9; }
+.quiet-kpis .dc-kpi:first-child { padding-left: 0; }
+.quiet-kpis .dc-kpi:last-child { border-right: none; padding-right: 0; }
+.quiet-kpis .dc-kpi span { font-size: 9.5px; font-weight: 600; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.03em; }
+.quiet-kpis .dc-kpi strong { font-size: 13.5px; font-weight: 700; color: #0f172a; }
+
+/* Footer antibiotici sobrio e monocromatico */
+.quiet-card .dc-foot { border-top: 1px solid #f1f5f9; padding-top: 7px; }
+.quiet-card .dc-abx {
+  background: transparent;
+  border: none;
+  color: #334155;
+  padding: 0;
+  font-size: 11px;
+  font-weight: 500;
+}
+.quiet-card .dc-abx svg { color: #64748b; }
+.quiet-card .dc-devs { font-size: 10.5px; color: #94a3b8; }
+
+/* Striscia letti liberi più raffinata */
+.dash-free-bar {
+  background: transparent;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  padding: 8px 14px;
+}
+.dash-free-btn {
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  color: #475569;
+  font-weight: 500;
+}
+.dash-free-btn:hover { border-color: #94a3b8; color: #0f172a; background: #ffffff; }
