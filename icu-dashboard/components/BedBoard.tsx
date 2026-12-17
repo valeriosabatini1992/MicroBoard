@@ -338,7 +338,6 @@ export const BedBoard = () => {
       <section className="dash-beds-grid" aria-label="Letti occupati">
         {occupiedSummaries.map(s => {
           const p = s.patient;
-          const previewActions = s.recLines.filter(r => r.kind === 'scheduled' || r.kind === 'todo').slice(0, 2);
 
           return (
             <button
@@ -411,29 +410,6 @@ export const BedBoard = () => {
                   </strong>
                 </div>
               </div>
-
-              {/* Prossime azioni / eventi schedulati dalla R */}
-              {previewActions.length > 0 ? (
-                <div className="dc-actions">
-                  {previewActions.map((act, idx) =>
-                    act.kind === 'scheduled' ? (
-                      <div key={idx} className="dc-act-row">
-                        <span className="sbar-sched-pill">
-                          <Calendar size={9} /> {act.dateLabel.slice(0, 5)}{act.time ? ` ${act.time}` : ''}
-                        </span>
-                        <span className="dc-act-txt">{act.text}</span>
-                      </div>
-                    ) : (
-                      <div key={idx} className="dc-act-row">
-                        <span className="radar-box-chk">☐</span>
-                        <span className="dc-act-txt">{act.text}</span>
-                      </div>
-                    )
-                  )}
-                </div>
-              ) : (
-                s.situation && <div className="dc-sit muted">{s.situation}</div>
-              )}
 
               {/* Footer compatto: terapia antibiotica con giorni di terapia */}
               <div className="dc-foot">
