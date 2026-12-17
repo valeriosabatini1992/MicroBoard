@@ -213,42 +213,53 @@ export function simulateRadiology(p: Patient): RadReport[] {
 // ---- Microbiologia (LIS) ----
 import type { Sample, AntibioticTherapy } from './types';
 
-/** Letti per cui la microbiologia viene mostrata come flusso LIS simulato */
-export const LIS_MICRO_BEDS = ['1', '2', '3'];
+/** Letti per cui la microbiologia viene mostrata come flusso LIS simulato (tutti i letti 1–14) */
+export const LIS_MICRO_BEDS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12', '13', '14'];
 export const isLisMicroBed = (bed: number | string) => LIS_MICRO_BEDS.includes(String(bed));
 
 type MicroTpl = Partial<Sample> & { day: number; site: string; test: string };
 
 const MICRO_POOL: MicroTpl[][] = [
-  // sempre presenti: screening all'ingresso
+  // sempre presenti: screening all'ingresso (emocolture distinte VP e CVC + tamponi)
   [
-    { day: 0, site: 'Emocoltura', test: 'Colturale', result: 'neg', setsPos: 0, setsTot: 2, label: 'Emocoltura ingresso' },
+    { day: 0, site: 'Emocoltura da VP', bloodDrawSite: 'Vena periferica', test: 'Colturale', result: 'neg', setsPos: 0, setsTot: 2, label: 'Ingresso · Vena periferica' },
+    { day: 0, site: 'Emocoltura da CVC', bloodDrawSite: 'Catetere (CVC)', test: 'Colturale', result: 'neg', setsPos: 0, setsTot: 2, label: 'Ingresso · Catetere venoso centrale' },
     { day: 0, site: 'Tampone rettale', test: 'Colturale', result: 'neg', label: 'Sorveglianza CRE' },
-    { day: 0, site: 'Tampone nasale', test: 'Colturale', result: 'neg', label: 'Sorveglianza MRSA' },
   ],
-  // scenario A: VAP da Klebsiella KPC
+  // scenario A: VAP da Klebsiella KPC + emocolture di controllo distinte
   [
-    { day: 4, site: 'BAL', test: 'PCR multiplex', result: 'pos', org: 'Klebsiella pneumoniae', resistanceGenes: ['KPC'], mdro: 'CRE (KPC)', label: 'Pannello polmonite' },
-    { day: 4, site: 'BAL', test: 'Colturale', result: 'pos', org: 'Klebsiella pneumoniae', cfu: 1e6, mdro: 'CRE (KPC)', resistanceGenes: ['KPC'], ab: 'Ceftazidime-avibactam S · Meropenem R · Colistina S · Amikacina S', proposal: { cat: 'sig', reason: 'Carica ≥10⁴ UFC/mL su BAL con quadro clinico-radiologico compatibile' } },
-    { day: 5, site: 'Tampone rettale', test: 'Colturale', result: 'pos', org: 'Klebsiella pneumoniae', mdro: 'CRE (KPC)', resistanceGenes: ['KPC'], proposal: { cat: 'col', reason: 'Isolamento da tampone di sorveglianza' }, label: 'Sorveglianza CRE' },
+    { day: 3, site: 'BAL', test: 'PCR multiplex', result: 'pos', org: 'Klebsiella pneumoniae', resistanceGenes: ['KPC'], mdro: 'CRE (KPC)', label: 'Pannello polmonite' },
+    { day: 3, site: 'BAL', test: 'Colturale', result: 'pos', org: 'Klebsiella pneumoniae', cfu: 1e6, mdro: 'CRE (KPC)', resistanceGenes: ['KPC'], ab: 'Ceftazidime-avibactam S · Meropenem R · Colistina S · Amikacina S', proposal: { cat: 'sig', reason: 'Carica ≥10⁴ UFC/mL su BAL con quadro clinico-radiologico compatibile' } },
+    { day: 4, site: 'Tampone rettale', test: 'Colturale', result: 'pos', org: 'Klebsiella pneumoniae', mdro: 'CRE (KPC)', resistanceGenes: ['KPC'], proposal: { cat: 'col', reason: 'Isolamento da tampone di sorveglianza' }, label: 'Sorveglianza CRE' },
   ],
-  // scenario B: batteriemia da S. aureus
+  // scenario B: CRBSI da S. aureus (emocoltura CVC positiva prima della VP — DTP +6h)
   [
-    { day: 2, site: 'Emocoltura', test: 'Colturale', result: 'pos', org: 'Staphylococcus aureus', setsPos: 2, setsTot: 2, mdro: '', ab: 'Oxacillina S · Cefazolina S · Vancomicina S (MIC 1)', bloodDrawSite: 'Periferico + CVC', proposal: { cat: 'sig', reason: 'S. aureus in emocoltura: sempre significativo' } },
-    { day: 2, site: 'Punta CVC', test: 'Colturale', result: 'pos', org: 'Staphylococcus aureus', cfu: 1e3, mdro: '', proposal: { cat: 'sig', reason: 'Stesso germe di emocoltura (≥15 UFC semiquantitativo)' } },
-    { day: 5, site: 'Emocoltura', test: 'Colturale', result: 'neg', setsPos: 0, setsTot: 2, label: 'Emocoltura di controllo' },
+    { day: 2, site: 'Emocoltura da CVC', bloodDrawSite: 'Catetere (CVC)', test: 'Colturale', result: 'pos', org: 'Staphylococcus aureus', setsPos: 2, setsTot: 2, mdro: '', ab: 'Oxacillina S · Cefazolina S · Vancomicina S (MIC 1)', label: 'TTP 7h (DTP +6h vs VP)', proposal: { cat: 'sig', reason: 'S. aureus da CVC con TTP anticipato di 6h rispetto a VP: batteriemia da catetere (CRBSI)' } },
+    { day: 2, site: 'Emocoltura da VP', bloodDrawSite: 'Vena periferica', test: 'Colturale', result: 'pos', org: 'Staphylococcus aureus', setsPos: 2, setsTot: 2, mdro: '', ab: 'Oxacillina S · Cefazolina S · Vancomicina S (MIC 1)', label: 'TTP 13h', proposal: { cat: 'sig', reason: 'S. aureus in emocoltura periferica: sempre significativo' } },
+    { day: 4, site: 'Emocoltura da VP', bloodDrawSite: 'Vena periferica', test: 'Colturale', result: 'neg', setsPos: 0, setsTot: 2, label: 'Controllo negativizzazione VP' },
+    { day: 4, site: 'Emocoltura da CVC', bloodDrawSite: 'Catetere (CVC)', test: 'Colturale', result: 'neg', setsPos: 0, setsTot: 2, label: 'Controllo negativizzazione CVC' },
   ],
-  // scenario C: contaminante + candiduria
+  // scenario C: contaminante su VP (1/2 set) con CVC negativo + candiduria
   [
-    { day: 3, site: 'Emocoltura', test: 'Colturale', result: 'pos', org: 'Staphylococcus epidermidis', setsPos: 1, setsTot: 2, mdro: '', proposal: { cat: 'con', reason: 'Stafilococco coagulasi-negativo (commensale cutaneo) in 1 set su 2: probabile contaminante' } },
+    { day: 2, site: 'Emocoltura da VP', bloodDrawSite: 'Vena periferica', test: 'Colturale', result: 'pos', org: 'Staphylococcus epidermidis', setsPos: 1, setsTot: 2, mdro: '', label: '1/2 flaconi · TTP 28h', proposal: { cat: 'con', reason: 'Stafilococco coagulasi-negativo (commensale cutaneo) in 1 set da VP con CVC negativo: probabile contaminante' } },
+    { day: 2, site: 'Emocoltura da CVC', bloodDrawSite: 'Catetere (CVC)', test: 'Colturale', result: 'neg', setsPos: 0, setsTot: 2, label: 'Negativa (concordante con contaminazione VP)' },
     { day: 3, site: 'Urine', test: 'Colturale', result: 'pos', org: 'Candida albicans', cfu: 1e4, mdro: '', proposal: { cat: 'col', reason: 'Candiduria in paziente con catetere vescicale' } },
-    { day: 6, site: 'Aspirato tracheale', test: 'Colturale', result: 'neg', label: 'Flora orofaringea commensale' },
+  ],
+  // scenario D: batteriemia da E. coli ESBL concordante VP + CVC
+  [
+    { day: 2, site: 'Emocoltura da VP', bloodDrawSite: 'Vena periferica', test: 'Colturale', result: 'pos', org: 'Escherichia coli', setsPos: 2, setsTot: 2, mdro: 'ESBL', ab: 'Meropenem S · Piperacillina/Tazobactam I · Ceftriaxone R · Amikacina S', label: 'TTP 10h', proposal: { cat: 'sig', reason: 'E. coli ESBL in 2/2 set da vena periferica: batteriemia significativa' } },
+    { day: 2, site: 'Emocoltura da CVC', bloodDrawSite: 'Catetere (CVC)', test: 'Colturale', result: 'pos', org: 'Escherichia coli', setsPos: 2, setsTot: 2, mdro: 'ESBL', ab: 'Meropenem S · Piperacillina/Tazobactam I · Ceftriaxone R · Amikacina S', label: 'TTP 11h (non CRBSI)', proposal: { cat: 'sig', reason: 'E. coli ESBL concordante da CVC (TTP analogo a VP: origine non da catetere)' } },
   ],
 ];
 
-const MICRO_PENDING: MicroTpl[] = [
-  { day: 99, site: 'Emocoltura', test: 'Colturale', result: 'pending', label: 'In incubazione' },
-  { day: 99, site: 'BAL', test: 'Colturale', result: 'pending', label: 'In corso' },
+const MICRO_PENDING: MicroTpl[][] = [
+  [
+    { day: 99, site: 'Emocoltura da VP', bloodDrawSite: 'Vena periferica', test: 'Colturale', result: 'pending', label: 'In incubazione (VP)' },
+    { day: 99, site: 'Emocoltura da CVC', bloodDrawSite: 'Catetere (CVC)', test: 'Colturale', result: 'pending', label: 'In incubazione (CVC)' },
+  ],
+  [
+    { day: 99, site: 'BAL', test: 'Colturale', result: 'pending', label: 'In corso' },
+  ],
 ];
 
 const pad2 = (n: number) => String(n).padStart(2, '0');
@@ -258,7 +269,8 @@ export function simulateLisMicro(p: Patient): Sample[] {
   const start = p.admitted && p.admitted <= todayISO ? p.admitted : todayISO;
   const span = Math.round((new Date(todayISO + 'T12:00:00').getTime() - new Date(start + 'T12:00:00').getTime()) / 864e5);
   const bedIdx = Math.max(0, LIS_MICRO_BEDS.indexOf(String(p.bed)));
-  const tpls = [...MICRO_POOL[0], ...MICRO_POOL[1 + (bedIdx % 3)], MICRO_PENDING[Math.floor(r() * MICRO_PENDING.length)]];
+  const pendingPack = MICRO_PENDING[Math.floor(r() * MICRO_PENDING.length)];
+  const tpls = [...MICRO_POOL[0], ...MICRO_POOL[1 + (bedIdx % 4)], ...pendingPack];
   return tpls.map((t, i) => {
     const offset = t.day === 99 ? 0 : Math.max(0, span - t.day);
     const date = addDays(todayISO, -Math.min(offset, span));
@@ -614,7 +626,7 @@ export interface DemoNarrative {
   sbar: HandoverSbar;
 }
 
-const DEMO_BEDS = ['1', '2', '3', '4', '5'];
+const DEMO_BEDS = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11', '12', '13', '14'];
 
 export function isDemoNarrativePatient(p: Patient): boolean {
   return Boolean(p.isDemo) || DEMO_BEDS.includes(String(p.bed));
@@ -702,6 +714,96 @@ export function getDemoNarrative(p: Patient, _abx: AntibioticTherapy[]): DemoNar
         background: `Intubazione all'ingresso per ipossiemia severa; comparsa di VAP in 6ª giornata con isolamento di patogeno multiresistente.${lastRad ? ` Ultimo imaging: ${lastRad.summary}` : ''}`,
         assessment: `Neuro: sedazione leggera (RASS -1/-2), risvegliabile. Resp: in ${p.airway || 'IOT'} con secrezioni tracheali moderate, tolleranza allo svezzamento da testare. Emo: stabile senza supporto vasopressorio. Renale: diuresi valida con diuretico a basse dosi. Infettivo: febbricola serale (37.9 °C), ${pcrTrend}.`,
         recommendation: `☐ Trial di respiro spontaneo (SBT) al mattino se scambi stabili\n☐ Mantenere bilancio idrico negativo (-500 mL) e fisioterapia respiratoria\n📅 ${addDays(todayISO, 1).split('-').reverse().map((v, i) => (i === 2 ? v.slice(-2) : v)).join('/')} 11:00 Broncoscopia + BAL di controllo\nSe picco febbrile > 38.5 °C o instabilità emodinamica: ripetere emocolture e rivalutare terapia`,
+        updatedAt: `${todayISO} 08:00`,
+      },
+    };
+  }
+
+  if (text.includes('colangit') || text.includes('biliar')) {
+    return {
+      pmhx: 'Colelitiasi nota, diabete mellito tipo 2 in terapia orale, ipertensione arteriosa, pregressa fibrillazione atriale parossistica.',
+      hpi: 'Accesso in PS per dolore in ipocondrio destro, ittero ingravescente e febbre con brivido. Sottoposto a ERCP con sfinterotomia e posizionamento di stent biliare; successivo sviluppo di shock settico con necessità di ricovero in TI.',
+      sbar: {
+        severity,
+        situation: `Uomo ${p.age}a, ${los}ª giornata di TI per shock settico da colangite acuta post-ERCP, in progressivo svezzamento dalle amine.`,
+        background: `Drenaggio biliare eseguito all'ingresso con buona decompressione; emocolture da VP e CVC positive per E. coli ESBL con escalation mirata.${lastRad ? ` Ultimo imaging: ${lastRad.summary}` : ''}`,
+        assessment: `Neuro: sedazione leggera, risvegliabile. Resp: in ${p.airway || 'IOT'} con buoni scambi. Emo: noradrenalina in scalaggio a basse dosi. Renale: diuresi ripresa validamente. Infettivo: apiretico da 24h, ${pcrTrend}.`,
+        recommendation: `☐ Completare svezzamento da noradrenalina e valutare estubazione\n☐ Controllo indici di colestasi e funzionalità epatica domani mattina\n📅 ${addDays(todayISO, 1).split('-').reverse().map((v, i) => (i === 2 ? v.slice(-2) : v)).join('/')} 10:00 Ecografia vie biliari di controllo\nSe ripresa ipotensione o ittero in rialzo: rivalutare pervietà stent biliare`,
+        updatedAt: `${todayISO} 08:00`,
+      },
+    };
+  }
+
+  if (text.includes('ards') || text.includes('influenza')) {
+    return {
+      pmhx: 'Asma lieve intermittente, obesità di I grado (BMI 31). Non fumatrice, non cardiopatie note.',
+      hpi: 'Sindrome influenzale esordita 5 giorni prima con rapido peggioramento della dispnea e desaturazione refrattaria ad HFNC. Tampone molecolare positivo per Influenza A (H1N1); intubata per ARDS severa con necessità di cicli di pronazione.',
+      sbar: {
+        severity,
+        situation: `Donna ${p.age}a, ${los}ª giornata di TI per ARDS severa da Influenza A (H1N1), in ventilazione protettiva con lento miglioramento degli scambi.`,
+        background: `Eseguiti 2 cicli di pronazione nei primi giorni con buona risposta ossigenativa; in isolamento droplet.${lastRad ? ` Ultimo imaging: ${lastRad.summary}` : ''}`,
+        assessment: `Neuro: sedata e curarizzata solo in fase acuta, ora RASS -2 senza curaro. Resp: in ${p.airway || 'IOT'}, compliance polmonare in lieve miglioramento, secrezioni chiare. Emo: stabile senza amine. Renale: bilancio negativo mirato. Infettivo: febbricola serale, ${pcrTrend}.`,
+        recommendation: `☐ Mantenere strategia protettiva (Vt 6 mL/kg) e bilancio idrico negativo\n☐ Rivalutare necessità di nuovo ciclo di pronazione se P/F < 150\n📅 ${addDays(todayISO, 2).split('-').reverse().map((v, i) => (i === 2 ? v.slice(-2) : v)).join('/')} 09:00 RX torace di controllo\nSe peggioramento secrezioni o picco febbrile: eseguire BAL per esclusione sovrainfezione`,
+        updatedAt: `${todayISO} 08:00`,
+      },
+    };
+  }
+
+  if (text.includes('trauma cranic') || text.includes('esa')) {
+    return {
+      pmhx: 'Anamnesi remota sostanzialmente muta, sportivo, nessuna terapia domiciliare né allergie note.',
+      hpi: 'Incidente stradale ad alta energia con trauma cranico grave (GCS 6 sul posto) e piccola ESA traumatica frontale. Intubato sul territorio, posizionato catetere intraparenchimale per monitoraggio PIC.',
+      sbar: {
+        severity,
+        situation: `Uomo ${p.age}a, ${los}ª giornata di TI per trauma cranico grave con monitoraggio PIC, neuro-stabile senza picchi ipertensivi.`,
+        background: `PIC costantemente < 15 mmHg nelle ultime 48h con CPP > 65 mmHg; TC di controllo stabile senza espansione emorragica.${lastRad ? ` Ultimo imaging: ${lastRad.summary}` : ''}`,
+        assessment: `Neuro: pupille isocoriche fotoreagenti, PIC nella norma in sedazione modulabile. Resp: in ${p.airway || 'IOT'}, scambi normali. Emo: stabile con obiettivo PAM > 75 mmHg. Renale: normodiuretico, sodiemia controllata. Infettivo: apiretico, ${pcrTrend}.`,
+        recommendation: `☐ Mantenere normocapnia, normotermia e testata letto a 30°\n☐ Discutere con neurochirurgo rimozione catetere PIC se stabile 48h\n📅 ${addDays(todayISO, 1).split('-').reverse().map((v, i) => (i === 2 ? v.slice(-2) : v)).join('/')} 11:30 Consulenza neurochirurgica + TC encefalo\nSe PIC > 20 mmHg per > 5 min: approfondire sedazione + bolo salina ipertonica`,
+        updatedAt: `${todayISO} 08:00`,
+      },
+    };
+  }
+
+  if (text.includes('pancreatit')) {
+    return {
+      pmhx: 'Dislipidemia mista, ipertensione arteriosa, pregressa litiasi biliare. Allergia nota a FANS.',
+      hpi: 'Pancreatite acuta severa biliare complicata in 2ª settimana da raccolte necrotiche infette; posizionato drenaggio percutaneo retroperitoneale ecoguidato e avviata terapia antibiotica ad ampio spettro.',
+      sbar: {
+        severity,
+        situation: `Uomo ${p.age}a, ${los}ª giornata di TI per pancreatite acuta necrotizzante infetta, in fase di stabilizzazione con drenaggio percutaneo.`,
+        background: `Tracheostomizzato per svezzamento prolungato; drenaggio retroperitoneale funzionante con lavaggi programmati.${lastRad ? ` Ultimo imaging: ${lastRad.summary}` : ''}`,
+        assessment: `Neuro: vigile e collaborante durante le pause di sedazione. Resp: in ${p.airway || 'TRK'} in supporto ventilatorio moderato. Emo: stabile, non amine. Addome: disteso ma trattabile, nutrizione enterale su SNG ben tollerata. Infettivo: febbricola persistente, ${pcrTrend}.`,
+        recommendation: `☐ Lavaggio drenaggio retroperitoneale secondo protocollo e bilancio giornaliero\n☐ Incrementare progressivamente la nutrizione enterale fino a target calorico\n📅 ${addDays(todayISO, 2).split('-').reverse().map((v, i) => (i === 2 ? v.slice(-2) : v)).join('/')} 15:00 TC addome con mdc di controllo\nSe peggioramento dolore addominale o sepsi: rivalutazione chirurgica per necrosectomia`,
+        updatedAt: `${todayISO} 08:00`,
+      },
+    };
+  }
+
+  if (text.includes('cardiogen') || text.includes('ima')) {
+    return {
+      pmhx: 'Cardiopatia ischemica cronica, ipertensione arteriosa, ipercolesterolemia, ex-fumatrice.',
+      hpi: 'STEMI anteriore esteso complicato da shock cardiogeno (Killip IV) trattato con angioplastica primaria su IVA prossimale. Ricoverata in TI per supporto ventilatorio ed emodinamico.',
+      sbar: {
+        severity,
+        situation: `Donna ${p.age}a, ${los}ª giornata di TI per shock cardiogeno post-IMA anteriore, emodinamica in netto miglioramento e valutabile per UTIC.`,
+        background: `Rivascolarizzazione efficace su IVA; progressiva riduzione del supporto inotropo (dobutamina quasi sospesa) e diuresi ripresa.${lastRad ? ` Ultimo imaging: ${lastRad.summary}` : ''}`,
+        assessment: `Neuro: vigile, orientata. Resp: in svezzamento ventilatorio rapido, congestione polmonare risolta. Emo: PAM stabile, FE 35% all'eco odierno, non aritmie maggiori. Renale: diuresi valida con furosemide. Infettivo: apiretica, ${pcrTrend}.`,
+        recommendation: `☐ Sospendere dobutamina e valutare estubazione in giornata\n☐ Verificare doppia antiaggregazione (DAPT) e assetto coagulativo\n📅 ${addDays(todayISO, 1).split('-').reverse().map((v, i) => (i === 2 ? v.slice(-2) : v)).join('/')} 09:00 Ecocardiogramma di controllo per trasferimento in UTIC\nSe ricomparsa dolore toracico o aritmie ventricolari: ECG 12 derivazioni + cardiologo urgente`,
+        updatedAt: `${todayISO} 08:00`,
+      },
+    };
+  }
+
+  if (text.includes('epilettic')) {
+    return {
+      pmhx: 'Pregresso ictus ischemico emisferico sinistro (2022) con lieve ipostenia residua arto superiore dx, ipertensione arteriosa in terapia.',
+      hpi: 'Stato di male epilettico tonico-clonico refrattario a benzodiazepine e levetiracetam in PS; intubato e trasferito in TI per sedazione continua con propofol/midazolam sotto monitoraggio EEG.',
+      sbar: {
+        severity,
+        situation: `Uomo ${p.age}a, ${los}ª giornata di TI per stato di male epilettico refrattario, libero da crisi da oltre 24h.`,
+        background: `Raggiunto controllo elettrico all'EEG dopo ottimizzazione politerapia antiepilettica; in fase di lento décalage della sedazione.${lastRad ? ` Ultimo imaging: ${lastRad.summary}` : ''}`,
+        assessment: `Neuro: non attività epilettiforme all'ultimo EEG, sedazione in riduzione progressiva. Resp: in ${p.airway || 'IOT'} con parametri minimi. Emo: stabile senza amine. Renale: diuresi conservata. Infettivo: apiretico, ${pcrTrend}.`,
+        recommendation: `☐ Proseguire scalaggio sedazione sotto controllo EEG e valutare risveglio\n☐ Controllo dosaggio plasmatico farmaci antiepilettici\n📅 ${addDays(todayISO, 1).split('-').reverse().map((v, i) => (i === 2 ? v.slice(-2) : v)).join('/')} 10:30 EEG di controllo post-scalaggio\nSe ricomparsa crisi cliniche o elettriche: ripristinare infusione sedativo + neurologo`,
         updatedAt: `${todayISO} 08:00`,
       },
     };

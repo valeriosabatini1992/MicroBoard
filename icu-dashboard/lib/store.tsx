@@ -1,13 +1,13 @@
 'use client';
 import React, { createContext, useContext, useState, useEffect, ReactNode, useRef } from 'react';
 import { DB, Patient, Sample, CatType, AntibioticTherapy, PatientDevice } from './types';
-import { seed } from './data';
+import { consegneSeed as seed } from './data';
 import { todayISO } from './logic';
 import { firestore } from './firebase';
 import { doc, onSnapshot, setDoc } from 'firebase/firestore';
 
-const STORAGE_KEY = 'microboard_data_v2';
-const WARD_DOC_ID = 'main';
+const STORAGE_KEY = 'microboard_consegne_v1';
+const WARD_DOC_ID = 'consegne_demo';
 
 interface DashboardContextType {
   db: DB;

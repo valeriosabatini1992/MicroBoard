@@ -121,3 +121,58 @@ export const seed: DB = {
     { id: 'dev14', pid: 'p8', type: 'CV', insertionDate: ago(12) }
   ]
 };
+
+// Seed completo DEMO per il branch "consegne" (letti 1-4 e 6-14; letti 5, 11, 12 liberi)
+// Tutti i referti microbiologici arrivano dal flusso LIS simulato con emocolture distinte VP / CVC.
+export const consegneSeed: DB = {
+  operator: '',
+  wardNotes: 'Dimissione prevista domani: L10 in UTIC se emodinamica stabile.\nAtteso ingresso da PS nel pomeriggio sul Letto 5 (insufficienza respiratoria acuta).',
+  patients: [
+    { id: 'd1', bed: 1, code: 'TI-0417', age: 58, sex: 'M', admitted: ago(3), summary: 'Meningite pneumococcica', dx: 'Meningite batterica da S. pneumoniae', iso: null, nodx: false, isDemo: true, saps2: 38, allergies: 'Penicilline' },
+    { id: 'd2', bed: 2, code: 'TI-0388', age: 47, sex: 'F', admitted: ago(8), summary: 'Encefalite da West Nile virus', dx: 'Encefalite virale con crisi comiziali', iso: null, nodx: false, isDemo: true, saps2: 29, airway: 'TRK' },
+    { id: 'd3', bed: 3, code: 'TI-0421', age: 66, sex: 'F', admitted: ago(11), summary: 'Polmonite associata a ventilatore (VAP)', dx: 'VAP da Pseudomonas aeruginosa CR', iso: { type: 'Contatto', since: ago(5), reason: 'Pseudomonas CR' }, nodx: false, isDemo: true, saps2: 54, airway: 'IOT' },
+    { id: 'd4', bed: 4, code: 'TI-0409', age: 63, sex: 'M', admitted: ago(6), summary: 'Post-op DCP per lesione vie biliari', dx: 'Decorso post-operatorio chirurgia pancreatica', iso: { type: 'Contatto', since: ago(4), reason: 'Colonizzazione rettale KPC' }, nodx: false, isDemo: true, saps2: 34 },
+    { id: 'd6', bed: 6, code: 'TI-0512', age: 72, sex: 'M', admitted: ago(4), summary: 'Shock settico da colangite acuta', dx: 'Sepsi biliare post-ERCP con batteriemia ESBL', iso: { type: 'Contatto', since: ago(2), reason: 'E. coli ESBL' }, nodx: false, isDemo: true, saps2: 58, airway: 'IOT' },
+    { id: 'd7', bed: 7, code: 'TI-0518', age: 54, sex: 'F', admitted: ago(7), summary: 'ARDS severa da Influenza A (H1N1)', dx: 'Polmonite virale bilaterale con ipossiemia severa', iso: { type: 'Droplet', since: ago(7), reason: 'Influenza A (H1N1)' }, nodx: false, isDemo: true, saps2: 49, airway: 'IOT' },
+    { id: 'd8', bed: 8, code: 'TI-0524', age: 39, sex: 'M', admitted: ago(5), summary: 'Trauma cranico grave (ESA traumatica)', dx: 'Politrauma con monitoraggio PIC', iso: null, nodx: false, isDemo: true, saps2: 42, airway: 'IOT' },
+    { id: 'd9', bed: 9, code: 'TI-0531', age: 68, sex: 'M', admitted: ago(10), summary: 'Pancreatite acuta necrotizzante infetta', dx: 'Necrosi pancreatica con drenaggio percutaneo', iso: { type: 'Contatto', since: ago(6), reason: 'CRE rettale' }, nodx: false, isDemo: true, saps2: 51, airway: 'TRK', allergies: 'FANS' },
+    { id: 'd10', bed: 10, code: 'TI-0537', age: 75, sex: 'F', admitted: ago(2), summary: 'Shock cardiogeno post-IMA anteriore', dx: 'STEMI anteriore trattato con PTCA primaria', iso: null, nodx: false, isDemo: true, saps2: 55, airway: 'IOT' },
+    { id: 'd14', bed: 14, code: 'TI-0542', age: 61, sex: 'M', admitted: ago(3), summary: 'Stato di male epilettico refrattario', dx: 'Monitoraggio EEG continuo in sedazione', iso: null, nodx: false, isDemo: true, saps2: 40, airway: 'IOT' },
+  ],
+  samples: [],
+  antibiotics: [
+    { id: 'cabx1', pid: 'd1', drug: 'Ceftriaxone', dosage: '2g q12h', route: 'EV', startDate: ago(3), status: 'active', indication: 'Meningite pneumococcica' },
+    { id: 'cabx2', pid: 'd1', drug: 'Vancomicina', dosage: '1g q12h', route: 'EV', startDate: ago(3), status: 'active', indication: 'Copertura empirica' },
+    { id: 'cabx3', pid: 'd3', drug: 'Ceftazidime/Avibactam', dosage: '2.5g q8h', route: 'EV', startDate: ago(5), status: 'active', indication: 'VAP Pseudomonas CR' },
+    { id: 'cabx4', pid: 'd4', drug: 'Meropenem/Vaborbactam', dosage: '2g/2g q8h', route: 'EV', startDate: ago(4), status: 'active', indication: 'Sepsi post-op KPC' },
+    { id: 'cabx5', pid: 'd6', drug: 'Meropenem', dosage: '1g q8h', route: 'EV', startDate: ago(2), status: 'active', indication: 'Batteriemia E. coli ESBL' },
+    { id: 'cabx6', pid: 'd6', drug: 'Piperacillina/Tazobactam', dosage: '4.5g q6h', route: 'EV', startDate: ago(4), endDate: ago(2), status: 'completed', indication: 'Colangite empirica', stopReason: 'Escalation su E. coli ESBL' },
+    { id: 'cabx7', pid: 'd7', drug: 'Cefepime', dosage: '2g q8h', route: 'EV', startDate: ago(4), status: 'active', indication: 'Sospetta sovrainfezione batterica' },
+    { id: 'cabx8', pid: 'd7', drug: 'Oseltamivir', dosage: '75mg q12h', route: 'OS', startDate: ago(7), status: 'active', indication: 'Influenza A H1N1' },
+    { id: 'cabx9', pid: 'd8', drug: 'Cefazolina', dosage: '2g q8h', route: 'EV', startDate: ago(5), status: 'active', indication: 'Profilassi catetere PIC' },
+    { id: 'cabx10', pid: 'd9', drug: 'Meropenem', dosage: '1g q8h', route: 'EV', startDate: ago(6), status: 'active', indication: 'Necrosi pancreatica infetta' },
+    { id: 'cabx11', pid: 'd9', drug: 'Linezolid', dosage: '600mg q12h', route: 'EV', startDate: ago(5), status: 'active', indication: 'Copertura Gram+ drenaggio' },
+  ],
+  devices: [
+    { id: 'cdev1', pid: 'd1', type: 'CVC', insertionDate: ago(3) },
+    { id: 'cdev2', pid: 'd1', type: 'CV', insertionDate: ago(3) },
+    { id: 'cdev3', pid: 'd2', type: 'PICC', insertionDate: ago(8) },
+    { id: 'cdev4', pid: 'd2', type: 'CV', insertionDate: ago(8) },
+    { id: 'cdev5', pid: 'd3', type: 'CVC', insertionDate: ago(11) },
+    { id: 'cdev6', pid: 'd3', type: 'Art', insertionDate: ago(11) },
+    { id: 'cdev7', pid: 'd3', type: 'CV', insertionDate: ago(11) },
+    { id: 'cdev8', pid: 'd4', type: 'CVC', insertionDate: ago(6) },
+    { id: 'cdev9', pid: 'd4', type: 'Art', insertionDate: ago(6) },
+    { id: 'cdev10', pid: 'd6', type: 'CVC', insertionDate: ago(4) },
+    { id: 'cdev11', pid: 'd6', type: 'Art', insertionDate: ago(4) },
+    { id: 'cdev12', pid: 'd7', type: 'CVC', insertionDate: ago(7) },
+    { id: 'cdev13', pid: 'd7', type: 'Art', insertionDate: ago(7) },
+    { id: 'cdev14', pid: 'd8', type: 'CVC', insertionDate: ago(5) },
+    { id: 'cdev15', pid: 'd8', type: 'Art', insertionDate: ago(5) },
+    { id: 'cdev16', pid: 'd9', type: 'CVC', insertionDate: ago(10) },
+    { id: 'cdev17', pid: 'd9', type: 'Art', insertionDate: ago(10) },
+    { id: 'cdev18', pid: 'd10', type: 'CVC', insertionDate: ago(2) },
+    { id: 'cdev19', pid: 'd10', type: 'Art', insertionDate: ago(2) },
+    { id: 'cdev20', pid: 'd14', type: 'CVC', insertionDate: ago(3) },
+  ],
+};
