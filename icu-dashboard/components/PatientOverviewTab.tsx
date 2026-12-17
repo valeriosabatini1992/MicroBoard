@@ -73,16 +73,19 @@ export const PatientOverviewTab = ({
   const recTextareaRef = React.useRef<HTMLTextAreaElement>(null);
 
   const handleInsertCheckbox = () => {
-    setSbarDraft(prev => {
-      const cur = prev.recommendation || '';
-      const prefix = cur.length > 0 && !cur.endsWith('\n') ? '\n' : '';
-      return { ...prev, recommendation: `${cur}${prefix}☐ ` };
-    });
+    const el = recTextareaRef.current;
+    const cur = sbarDraft.recommendation || '';
+    const start = el ? (el.selectionStart ?? cur.length) : cur.length;
+    const end = el ? (el.selectionEnd ?? start) : start;
+    const sym = '☐ ';
+    const next = cur.slice(0, start) + sym + cur.slice(end);
+    const caret = start + sym.length;
+    setSbarDraft(prev => ({ ...prev, recommendation: next }));
     setTimeout(() => {
-      const el = recTextareaRef.current;
-      if (el) {
-        el.focus();
-        el.selectionStart = el.selectionEnd = el.value.length;
+      const target = recTextareaRef.current;
+      if (target) {
+        target.focus();
+        target.setSelectionRange(caret, caret);
       }
     }, 0);
   };
@@ -374,7 +377,13 @@ export const PatientOverviewTab = ({
                       />
                       {key === 'recommendation' && (
                         <div className="sbar-rec-tools">
-                          <button type="button" className="ov-action-btn" onClick={handleInsertCheckbox} title="Inserisce una voce spuntabile (☐) che comparirà anche nel PDF">
+                          <button
+                            type="button"
+                            className="ov-action-btn"
+                            onMouseDown={e => e.preventDefault()}
+                            onClick={handleInsertCheckbox}
+                            title="Inserisce ☐ alla posizione del cursore"
+                          >
                             <Plus size={11} /> ☐ Voce spuntabile
                           </button>
                         </div>
