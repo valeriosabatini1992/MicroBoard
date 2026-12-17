@@ -3266,12 +3266,12 @@ th {
 .quiet-seg-btn span { font-size: 10px; opacity: 0.75; font-variant-numeric: tabular-nums; }
 .quiet-seg-btn.active { background: #ffffff; color: #0f172a; font-weight: 600; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.06); }
 
-/* Griglia Letti equilibrata (max 5 colonne su ultrawide, 4 su desktop, 3 su laptop) */
+/* Griglia Letti equilibrata (ogni card sempre >= 290px, zero a-capo nei KPI) */
 .dash-beds-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
-@media (min-width: 1640px) { .dash-beds-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
-@media (max-width: 1260px) { .dash-beds-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-@media (max-width: 900px) { .dash-beds-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 600px) { .dash-beds-grid { grid-template-columns: 1fr; } }
+@media (min-width: 1760px) { .dash-beds-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+@media (max-width: 1440px) { .dash-beds-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 980px) { .dash-beds-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 640px) { .dash-beds-grid { grid-template-columns: 1fr; } }
 
 /* Card clinica pulita: niente barra spessa a sinistra, solo pallino + tipografia nitida */
 .dash-card.quiet-card {
@@ -3318,8 +3318,8 @@ th {
 .quiet-kpis .dc-kpi { padding: 0 8px; border-right: 1px solid #f1f5f9; }
 .quiet-kpis .dc-kpi:first-child { padding-left: 0; }
 .quiet-kpis .dc-kpi:last-child { border-right: none; padding-right: 0; }
-.quiet-kpis .dc-kpi span { font-size: 9.5px; font-weight: 600; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.03em; }
-.quiet-kpis .dc-kpi strong { font-size: 13.5px; font-weight: 700; color: #0f172a; }
+.quiet-kpis .dc-kpi span { font-size: 9.5px; font-weight: 600; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.03em; white-space: nowrap; }
+.quiet-kpis .dc-kpi strong { font-size: 13px; font-weight: 700; color: #0f172a; white-space: nowrap; }
 
 /* Footer antibiotici sobrio e monocromatico */
 .quiet-card .dc-foot { border-top: 1px solid #f1f5f9; padding-top: 7px; }
