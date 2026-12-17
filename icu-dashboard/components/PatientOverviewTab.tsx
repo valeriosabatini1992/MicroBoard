@@ -1,10 +1,11 @@
 'use client';
 import React, { useEffect, useMemo, useState } from 'react';
-import { Pencil, Trash2, Plus, Check, X, Pill, History, CalendarClock, RotateCcw } from 'lucide-react';
+import { Pencil, Trash2, Plus, Check, X, Pill, History, CalendarClock, RotateCcw, Calendar } from 'lucide-react';
 import { Patient, Sample, AntibioticTherapy, PatientDevice, HandoverSbar } from '@/lib/types';
 import { fmtDMY, daysSince, todayISO, CLASSIC_DEVICES } from '@/lib/logic';
 import { simulateEga, simulateLabs, getDemoNarrative } from '@/lib/lisSim';
 import { buildPatientTimeline, TimelineCategory } from '@/lib/timeline';
+import { parseRecommendation, isoToDmyShort } from '@/lib/recParser';
 
 type ExamTabKey = 'overview' | 'lab' | 'ega' | 'special' | 'micro' | 'rad';
 
@@ -71,15 +72,18 @@ export const PatientOverviewTab = ({
   const [editingSbar, setEditingSbar] = useState(false);
   const [sbarDraft, setSbarDraft] = useState<HandoverSbar>(effectiveSbar);
   const recTextareaRef = React.useRef<HTMLTextAreaElement>(null);
+  const [showSchedForm, setShowSchedForm] = useState(false);
+  const [schedDate, setSchedDate] = useState(todayISO);
+  const [schedTime, setSchedTime] = useState('');
+  const [schedText, setSchedText] = useState('');
 
-  const handleInsertCheckbox = () => {
+  const insertAtRecCursor = (snippet: string) => {
     const el = recTextareaRef.current;
     const cur = sbarDraft.recommendation || '';
     const start = el ? (el.selectionStart ?? cur.length) : cur.length;
     const end = el ? (el.selectionEnd ?? start) : start;
-    const sym = '☐ ';
-    const next = cur.slice(0, start) + sym + cur.slice(end);
-    const caret = start + sym.length;
+    const next = cur.slice(0, start) + snippet + cur.slice(end);
+    const caret = start + snippet.length;
     setSbarDraft(prev => ({ ...prev, recommendation: next }));
     setTimeout(() => {
       const target = recTextareaRef.current;
@@ -88,6 +92,24 @@ export const PatientOverviewTab = ({
         target.setSelectionRange(caret, caret);
       }
     }, 0);
+  };
+
+  const handleInsertCheckbox = () => {
+    insertAtRecCursor('☐ ');
+  };
+
+  const handleInsertScheduled = () => {
+    if (!schedDate || !schedText.trim()) return;
+    const dmy = isoToDmyShort(schedDate);
+    const cur = sbarDraft.recommendation || '';
+    const el = recTextareaRef.current;
+    const pos = el ? (el.selectionStart ?? cur.length) : cur.length;
+    const needsLeadNl = pos > 0 && cur[pos - 1] !== '\n';
+    const line = `${needsLeadNl ? '\n' : ''}📅 ${dmy}${schedTime ? ` ${schedTime}` : ''} ${schedText.trim()}`;
+    insertAtRecCursor(line);
+    setSchedText('');
+    setSchedTime('');
+    setShowSchedForm(false);
   };
 
   // Presidi & Storico ABX & Evento manuale
@@ -344,21 +366,26 @@ export const PatientOverviewTab = ({
                   {!editingSbar ? (
                     key === 'recommendation' && effectiveSbar.recommendation ? (
                       <div className="sbar-rec-view">
-                        {effectiveSbar.recommendation.split('\n').map((line, i) => {
-                          const trimmed = line.trim();
-                          if (!trimmed) return null;
-                          const isCheck = /^([☐☑]|\[[ xX]\])\s*/.test(trimmed);
-                          if (isCheck) {
-                            const checked = /^([☑]|\[[xX]\])/.test(trimmed);
-                            const txt = trimmed.replace(/^([☐☑]|\[[ xX]\])\s*/, '');
+                        {parseRecommendation(effectiveSbar.recommendation).map((item, i) => {
+                          if (item.kind === 'todo') {
                             return (
                               <div key={i} className="sbar-check-line">
-                                <span className="sbar-check-box">{checked ? '☑' : '☐'}</span>
-                                <span>{txt}</span>
+                                <span className="sbar-check-box">{item.checked ? '☑' : '☐'}</span>
+                                <span>{item.text}</span>
                               </div>
                             );
                           }
-                          return <p key={i}>{trimmed}</p>;
+                          if (item.kind === 'scheduled') {
+                            return (
+                              <div key={i} className="sbar-sched-line">
+                                <span className="sbar-sched-pill">
+                                  <Calendar size={10} /> {item.dateLabel}{item.time ? ` ${item.time}` : ''}
+                                </span>
+                                <span>{item.text}</span>
+                              </div>
+                            );
+                          }
+                          return <p key={i}>{item.text}</p>;
                         })}
                       </div>
                     ) : (
@@ -370,23 +397,50 @@ export const PatientOverviewTab = ({
                     <>
                       <textarea
                         ref={key === 'recommendation' ? recTextareaRef : undefined}
-                        rows={key === 'recommendation' ? 3 : 2}
+                        rows={key === 'recommendation' ? 4 : 2}
                         value={sbarDraft[key] || ''}
                         onChange={e => setSbarDraft(prev => ({ ...prev, [key]: e.target.value }))}
                         placeholder={placeholder}
                       />
                       {key === 'recommendation' && (
-                        <div className="sbar-rec-tools">
-                          <button
-                            type="button"
-                            className="ov-action-btn"
-                            onMouseDown={e => e.preventDefault()}
-                            onClick={handleInsertCheckbox}
-                            title="Inserisce ☐ alla posizione del cursore"
-                          >
-                            <Plus size={11} /> ☐ Voce spuntabile
-                          </button>
-                        </div>
+                        <>
+                          <div className="sbar-rec-tools">
+                            <button
+                              type="button"
+                              className="ov-action-btn"
+                              onMouseDown={e => e.preventDefault()}
+                              onClick={handleInsertCheckbox}
+                              title="Inserisce ☐ alla posizione del cursore"
+                            >
+                              <Plus size={11} /> ☐ Voce spuntabile
+                            </button>
+                            <button
+                              type="button"
+                              className="ov-action-btn"
+                              onMouseDown={e => e.preventDefault()}
+                              onClick={() => setShowSchedForm(v => !v)}
+                              title="Inserisce un evento calendarizzato con data e orario opzionale"
+                            >
+                              <Calendar size={11} /> + Evento schedulato
+                            </button>
+                          </div>
+                          {showSchedForm && (
+                            <div className="sbar-sched-form">
+                              <input type="date" value={schedDate} onChange={e => setSchedDate(e.target.value)} />
+                              <input type="time" value={schedTime} onChange={e => setSchedTime(e.target.value)} title="Orario (opzionale)" />
+                              <input
+                                type="text"
+                                placeholder="Es. TC encefalo, EEG, Consulenza..."
+                                value={schedText}
+                                onChange={e => setSchedText(e.target.value)}
+                                style={{ flex: 1, minWidth: 140 }}
+                              />
+                              <button type="button" className="ov-action-btn primary" onClick={handleInsertScheduled}>
+                                Inserisci
+                              </button>
+                            </div>
+                          )}
+                        </>
                       )}
                     </>
                   )}

@@ -8,6 +8,7 @@ import {
   getDemoNarrative,
 } from './lisSim';
 import { buildPatientTimeline } from './timeline';
+import { parseRecommendation } from './recParser';
 
 export interface HandoverPrintOptions {
   bedsPerPage: 2 | 3;
@@ -123,18 +124,15 @@ function renderPatientSheet(p: Patient, db: DB, opts: HandoverPrintOptions): str
           <div class="sbar-line"><span class="sl sl-a">A</span><div>${esc(sbar.assessment || '—')}</div></div>
           <div class="sbar-line"><span class="sl sl-r">R</span><div>${
             sbar.recommendation
-              ? sbar.recommendation
-                  .split('\n')
-                  .map(l => l.trim())
-                  .filter(Boolean)
-                  .map(l => {
-                    const isCheck = /^([☐☑]|\[[ xX]\])\s*/.test(l);
-                    if (isCheck) {
-                      const checked = /^([☑]|\[[xX]\])/.test(l);
-                      const txt = l.replace(/^([☐☑]|\[[ xX]\])\s*/, '');
-                      return `<div class="todo-line"><span class="todo-box">${checked ? '☑' : '☐'}</span><span>${esc(txt)}</span></div>`;
+              ? parseRecommendation(sbar.recommendation)
+                  .map(item => {
+                    if (item.kind === 'todo') {
+                      return `<div class="todo-line"><span class="todo-box">${item.checked ? '☑' : '☐'}</span><span>${esc(item.text)}</span></div>`;
                     }
-                    return `<div class="rec-plain">${esc(l)}</div>`;
+                    if (item.kind === 'scheduled') {
+                      return `<div class="sched-line"><span class="sched-pill">${esc(item.dateLabel)}${item.time ? ` ${esc(item.time)}` : ''}</span><span>${esc(item.text)}</span></div>`;
+                    }
+                    return `<div class="rec-plain">${esc(item.text)}</div>`;
                   })
                   .join('')
               : '—'
@@ -324,6 +322,8 @@ export function buildHandoverPrintHtml(patients: Patient[], db: DB, opts: Handov
   .sl-r { background: #dcfce7; color: #15803d; }
   .todo-line { display: flex; align-items: flex-start; gap: 4px; margin-bottom: 1.5px; }
   .todo-box { font-size: 9pt; line-height: 1.1; color: #334155; flex-shrink: 0; }
+  .sched-line { display: flex; align-items: baseline; gap: 4px; margin-bottom: 1.5px; }
+  .sched-pill { font-size: 7.2pt; font-weight: 700; color: #0369a1; background: #e0f2fe; border: 0.5px solid #bae6fd; border-radius: 3px; padding: 0 4px; white-space: nowrap; flex-shrink: 0; }
   .rec-plain { margin-bottom: 1.5px; }
 
   .bs-side {
