@@ -671,7 +671,7 @@ export function getDemoNarrative(p: Patient, _abx: AntibioticTherapy[]): DemoNar
         situation: `Uomo ${p.age}a, ${los}ª giornata di TI per meningite pneumococcica, quadro complessivamente stabile in progressivo miglioramento.`,
         background: `Esordio acuto con coma febbrile e liquor purulento; avviata terapia mirata e protezione vie aeree all'ingresso. Decorso finora privo di complicanze emodinamiche.${lastRad ? ` Ultimo imaging: ${lastRad.summary}` : ''}`,
         assessment: `Neuro: risvegliabile a finestra di sedazione, senza nuovi deficit focali. Resp: ${p.airway ? `in ${p.airway}, scambi buoni` : 'respiro spontaneo con O₂-terapia a bassi flussi, scambi ottimali'}. Emo: stabile senza amine. Renale: diuresi conservata. Infettivo: apiretico da 36h, ${pcrTrend}; colonizzazione rettale KPC da sorvegliare.`,
-        recommendation: `Finestra di sedazione al mattino per valutazione GCS e focalità\nVerificare TDM antibiotico e adeguare posologia sul filtrato renale\nSe picco febbrile > 38.5 °C o calo scambi: eseguire BAL + emocolture e rivalutare copertura su KPC`,
+        recommendation: `☐ Finestra di sedazione al mattino per valutazione GCS e focalità\n☐ Verificare TDM antibiotico e adeguare posologia sul filtrato renale\nSe picco febbrile > 38.5 °C o calo scambi: eseguire BAL + emocolture e rivalutare copertura su KPC`,
         updatedAt: `${todayISO} 08:00`,
       },
     };
@@ -686,7 +686,7 @@ export function getDemoNarrative(p: Patient, _abx: AntibioticTherapy[]): DemoNar
         situation: `${p.sex === 'F' ? 'Donna' : 'Uomo'} ${p.age}a, ${los}ª giornata di TI per encefalite acuta, stazionaria sotto monitoraggio neurologico.`,
         background: `Crisi comiziali controllate dopo carico antiepilettico all'ingresso. Decorso complicato da episodio batteriemico già in trattamento mirato.${lastRad ? ` Ultimo imaging: ${lastRad.summary}` : ''}`,
         assessment: `Neuro: assenza di nuove crisi nelle ultime 24h, stato di coscienza lievemente soporoso. Resp: ${p.airway ? `in ${p.airway}, secrezioni scarse` : 'respiro spontaneo valido'}. Emo: normotesa senza amine. Renale: bilancio in pari. Infettivo: picco febbrile 38.4 °C nel turno precedente (emocolture in corso), ${pcrTrend}.`,
-        recommendation: `Controllo EEG di rivalutazione e dosaggio livelli antiepilettici\nRivalutare rimozione/sostituzione presidi vascolari se persistenza febbre\nSe ricomparsa clonie o desaturazione: bolo benzodiazepina + EGA urgente`,
+        recommendation: `☐ Controllo EEG di rivalutazione e dosaggio livelli antiepilettici\n☐ Rivalutare rimozione/sostituzione presidi vascolari se persistenza febbre\nSe ricomparsa clonie o desaturazione: bolo benzodiazepina + EGA urgente`,
         updatedAt: `${todayISO} 08:00`,
       },
     };
@@ -701,7 +701,7 @@ export function getDemoNarrative(p: Patient, _abx: AntibioticTherapy[]): DemoNar
         situation: `${p.sex === 'F' ? 'Donna' : 'Uomo'} ${p.age}a, ${los}ª giornata di TI per polmonite associata a ventilatore (VAP), in ventilazione meccanica protettiva.`,
         background: `Intubazione all'ingresso per ipossiemia severa; comparsa di VAP in 6ª giornata con isolamento di patogeno multiresistente.${lastRad ? ` Ultimo imaging: ${lastRad.summary}` : ''}`,
         assessment: `Neuro: sedazione leggera (RASS -1/-2), risvegliabile. Resp: in ${p.airway || 'IOT'} con secrezioni tracheali moderate, tolleranza allo svezzamento da testare. Emo: stabile senza supporto vasopressorio. Renale: diuresi valida con diuretico a basse dosi. Infettivo: febbricola serale (37.9 °C), ${pcrTrend}.`,
-        recommendation: `Trial di respiro spontaneo (SBT) al mattino se scambi stabili\nMantenere bilancio idrico negativo (-500 mL) e fisioterapia respiratoria\nSe picco febbrile > 38.5 °C o instabilità emodinamica: ripetere emocolture e rivalutare terapia`,
+        recommendation: `☐ Trial di respiro spontaneo (SBT) al mattino se scambi stabili\n☐ Mantenere bilancio idrico negativo (-500 mL) e fisioterapia respiratoria\nSe picco febbrile > 38.5 °C o instabilità emodinamica: ripetere emocolture e rivalutare terapia`,
         updatedAt: `${todayISO} 08:00`,
       },
     };
@@ -715,7 +715,7 @@ export function getDemoNarrative(p: Patient, _abx: AntibioticTherapy[]): DemoNar
       situation: `${p.sex === 'F' ? 'Donna' : 'Uomo'} ${p.age}a, ${los}ª giornata post-operatoria in TI dopo chirurgia addominale maggiore, decorso regolare.`,
       background: `Intervento senza complicanze intraoperatorie maggiori; trasferito in TI per monitoraggio post-op e sorveglianza colonizzazione rettale.${lastRad ? ` Ultimo imaging: ${lastRad.summary}` : ''}`,
       assessment: `Neuro: vigile, orientato, buon controllo del dolore. Resp: respiro spontaneo con O₂ a bassi flussi, buona meccanica. Emo: stabile, non amine. Addome: trattabile, drenaggi sierosi. Infettivo: apiretico, ${pcrTrend}.`,
-      recommendation: `Monitorare qualità/quantità drenaggi addominali e bilancio entrate/uscite\nValutare ripresa nutrizione enterale trofica e profilassi antitrombotica\nSe calo anemizzazione o instabilità emodinamica: trasfusione 1 U EC + rivalutazione chirurgica`,
+      recommendation: `☐ Monitorare qualità/quantità drenaggi addominali e bilancio entrate/uscite\n☐ Valutare ripresa nutrizione enterale trofica e profilassi antitrombotica\nSe calo anemizzazione o instabilità emodinamica: trasfusione 1 U EC + rivalutazione chirurgica`,
       updatedAt: `${todayISO} 08:00`,
     },
   };

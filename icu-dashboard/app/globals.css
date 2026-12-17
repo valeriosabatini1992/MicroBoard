@@ -3096,3 +3096,9 @@ th {
 .tl-ico-btn.danger:hover { background: #ffe4e6; color: #be123c; }
 .tl-edit-row { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; padding: 4px 6px; background: #f0f9ff; border: 1px solid #bae6fd; border-radius: 6px; }
 .tl-edit-row input { border: 1px solid var(--line-strong); border-radius: 5px; padding: 2px 6px; font-size: 11px; background: #fff; }
+
+/* ===== Recommendation: voci spuntabili opzionali (+ ☐) ===== */
+.sbar-rec-view { display: flex; flex-direction: column; gap: 3px; }
+.sbar-check-line { display: flex; align-items: flex-start; gap: 5px; font-size: 12.5px; line-height: 1.4; color: var(--ink); }
+.sbar-check-box { font-size: 13px; line-height: 1.25; color: #334155; flex-shrink: 0; }
+.sbar-rec-tools { display: flex; justify-content: flex-start; margin-top: 4px; }

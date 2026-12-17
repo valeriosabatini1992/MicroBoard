@@ -127,7 +127,15 @@ function renderPatientSheet(p: Patient, db: DB, opts: HandoverPrintOptions): str
                   .split('\n')
                   .map(l => l.trim())
                   .filter(Boolean)
-                  .map(l => `<div class="todo-line"><span class="todo-box">☐</span><span>${esc(l.replace(/^(\d+\)|[-•☐])\s*/, ''))}</span></div>`)
+                  .map(l => {
+                    const isCheck = /^([☐☑]|\[[ xX]\])\s*/.test(l);
+                    if (isCheck) {
+                      const checked = /^([☑]|\[[xX]\])/.test(l);
+                      const txt = l.replace(/^([☐☑]|\[[ xX]\])\s*/, '');
+                      return `<div class="todo-line"><span class="todo-box">${checked ? '☑' : '☐'}</span><span>${esc(txt)}</span></div>`;
+                    }
+                    return `<div class="rec-plain">${esc(l)}</div>`;
+                  })
                   .join('')
               : '—'
           }</div></div>
@@ -316,6 +324,7 @@ export function buildHandoverPrintHtml(patients: Patient[], db: DB, opts: Handov
   .sl-r { background: #dcfce7; color: #15803d; }
   .todo-line { display: flex; align-items: flex-start; gap: 4px; margin-bottom: 1.5px; }
   .todo-box { font-size: 9pt; line-height: 1.1; color: #334155; flex-shrink: 0; }
+  .rec-plain { margin-bottom: 1.5px; }
 
   .bs-side {
     border-left: 0.8px solid #e2e8f0;

@@ -70,6 +70,22 @@ export const PatientOverviewTab = ({
   // SBAR inline state
   const [editingSbar, setEditingSbar] = useState(false);
   const [sbarDraft, setSbarDraft] = useState<HandoverSbar>(effectiveSbar);
+  const recTextareaRef = React.useRef<HTMLTextAreaElement>(null);
+
+  const handleInsertCheckbox = () => {
+    setSbarDraft(prev => {
+      const cur = prev.recommendation || '';
+      const prefix = cur.length > 0 && !cur.endsWith('\n') ? '\n' : '';
+      return { ...prev, recommendation: `${cur}${prefix}☐ ` };
+    });
+    setTimeout(() => {
+      const el = recTextareaRef.current;
+      if (el) {
+        el.focus();
+        el.selectionStart = el.selectionEnd = el.value.length;
+      }
+    }, 0);
+  };
 
   // Presidi & Storico ABX & Evento manuale
   const [showAbxHistory, setShowAbxHistory] = useState(false);
@@ -316,23 +332,54 @@ export const PatientOverviewTab = ({
               ['situation', 'S', 'Situazione', 'Quadro generale sintetico: chi è il paziente, giornata di TI, motivo ricovero e stato globale oggi...'],
               ['background', 'B', 'Background', 'Contesto clinico e decorso essenziale fino a oggi (senza ripetere la lista antibiotici)...'],
               ['assessment', 'A', 'Assessment', 'Valutazione clinica per apparati (Neuro, Resp, Emo, Renale/Bilancio, Infettivo/Febbre)...'],
-              ['recommendation', 'R', 'Recommendation', 'Piano operativo del turno (una voce per riga → casella ☐ in stampa) e "se succede X → fai Y"...'],
+              ['recommendation', 'R', 'Recommendation', 'Piano operativo del turno e "se succede X → fai Y". Usa "+ ☐" sotto per aggiungere voci spuntabili...'],
             ] as const).map(([key, letter, title, placeholder]) => (
               <div key={key} className="sbar-row">
                 <div className={`sbar-letter sbar-${letter.toLowerCase()}`}>{letter}</div>
                 <div className="sbar-content">
                   <span className="ov-field-lbl">{title}</span>
                   {!editingSbar ? (
-                    <p className={effectiveSbar[key] ? '' : 'muted'}>
-                      {effectiveSbar[key] || placeholder}
-                    </p>
+                    key === 'recommendation' && effectiveSbar.recommendation ? (
+                      <div className="sbar-rec-view">
+                        {effectiveSbar.recommendation.split('\n').map((line, i) => {
+                          const trimmed = line.trim();
+                          if (!trimmed) return null;
+                          const isCheck = /^([☐☑]|\[[ xX]\])\s*/.test(trimmed);
+                          if (isCheck) {
+                            const checked = /^([☑]|\[[xX]\])/.test(trimmed);
+                            const txt = trimmed.replace(/^([☐☑]|\[[ xX]\])\s*/, '');
+                            return (
+                              <div key={i} className="sbar-check-line">
+                                <span className="sbar-check-box">{checked ? '☑' : '☐'}</span>
+                                <span>{txt}</span>
+                              </div>
+                            );
+                          }
+                          return <p key={i}>{trimmed}</p>;
+                        })}
+                      </div>
+                    ) : (
+                      <p className={effectiveSbar[key] ? '' : 'muted'}>
+                        {effectiveSbar[key] || placeholder}
+                      </p>
+                    )
                   ) : (
-                    <textarea
-                      rows={2}
-                      value={sbarDraft[key] || ''}
-                      onChange={e => setSbarDraft(prev => ({ ...prev, [key]: e.target.value }))}
-                      placeholder={placeholder}
-                    />
+                    <>
+                      <textarea
+                        ref={key === 'recommendation' ? recTextareaRef : undefined}
+                        rows={key === 'recommendation' ? 3 : 2}
+                        value={sbarDraft[key] || ''}
+                        onChange={e => setSbarDraft(prev => ({ ...prev, [key]: e.target.value }))}
+                        placeholder={placeholder}
+                      />
+                      {key === 'recommendation' && (
+                        <div className="sbar-rec-tools">
+                          <button type="button" className="ov-action-btn" onClick={handleInsertCheckbox} title="Inserisce una voce spuntabile (☐) che comparirà anche nel PDF">
+                            <Plus size={11} /> ☐ Voce spuntabile
+                          </button>
+                        </div>
+                      )}
+                    </>
                   )}
                 </div>
               </div>
