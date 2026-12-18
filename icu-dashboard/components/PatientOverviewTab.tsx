@@ -1,7 +1,7 @@
 'use client';
 import React, { useEffect, useMemo, useState } from 'react';
-import { Pencil, Trash2, Plus, Check, X, Pill, History, CalendarClock, RotateCcw, Calendar, LogIn, Microscope, Scan, ShieldAlert, Flag } from 'lucide-react';
-import { Patient, Sample, AntibioticTherapy, PatientDevice, HandoverSbar } from '@/lib/types';
+import { Pencil, Trash2, Plus, Check, X, Pill, History, CalendarClock, RotateCcw, Calendar, LogIn, Microscope, Scan, ShieldAlert, Flag, Thermometer, Wind, Scissors, Droplets, HeartPulse } from 'lucide-react';
+import { Patient, Sample, AntibioticTherapy, PatientDevice, HandoverSbar, ManualEventIcon } from '@/lib/types';
 import { fmtDMY, daysSince, todayISO, CLASSIC_DEVICES } from '@/lib/logic';
 import { simulateEga, simulateLabs, getDemoNarrative } from '@/lib/lisSim';
 import { buildPatientTimeline, TimelineCategory } from '@/lib/timeline';
@@ -20,6 +20,28 @@ interface Props {
   onDeleteDevice: (id: string) => void;
   onJumpTab: (tab: JumpTabKey) => void;
 }
+
+const MANUAL_ICONS: { key: ManualEventIcon; label: string; Icon: React.ComponentType<{ size?: number }>; cls?: string }[] = [
+  { key: 'flag', label: 'Evento clinico', Icon: Flag },
+  { key: 'fever', label: 'Febbre / Picco febbrile', Icon: Thermometer, cls: 'tl-ico-warn' },
+  { key: 'airway', label: 'Via aerea / Ventilazione', Icon: Wind },
+  { key: 'surgery', label: 'Chirurgia / Procedura', Icon: Scissors },
+  { key: 'crrt', label: 'CRRT / Bilancio', Icon: Droplets },
+  { key: 'heart', label: 'Emodinamica / Cuore', Icon: HeartPulse, cls: 'tl-ico-warn' },
+  { key: 'img', label: 'Imaging / TC / Eco', Icon: Scan },
+  { key: 'micro', label: 'Microbiologia', Icon: Microscope, cls: 'tl-ico-warn' },
+  { key: 'abx', label: 'Terapia / Farmaco', Icon: Pill },
+];
+
+const EVENT_PRESETS: { label: string; icon: ManualEventIcon }[] = [
+  { label: 'Picco febbrile > 38.5 °C', icon: 'fever' },
+  { label: 'Tracheostomia', icon: 'airway' },
+  { label: 'Estubazione', icon: 'airway' },
+  { label: 'Re-IOT', icon: 'airway' },
+  { label: 'Avvio CRRT', icon: 'crrt' },
+  { label: 'Broncoscopia', icon: 'img' },
+  { label: 'Intervento chirurgico', icon: 'surgery' },
+];
 
 const CAT_ICON: Record<TimelineCategory, { Icon: React.ComponentType<{ size?: number }>; label: string; cls: string }> = {
   admit: { Icon: LogIn, label: 'Ingresso in TI', cls: 'tl-ico-neutral' },
@@ -120,10 +142,12 @@ export const PatientOverviewTab = ({
   const [showAddEv, setShowAddEv] = useState(false);
   const [evTitle, setEvTitle] = useState('');
   const [evDate, setEvDate] = useState(todayISO);
+  const [evIcon, setEvIcon] = useState<ManualEventIcon>('flag');
   const [editingEvId, setEditingEvId] = useState<string | null>(null);
   const [editEvDate, setEditEvDate] = useState('');
   const [editEvTitle, setEditEvTitle] = useState('');
   const [editEvDetail, setEditEvDetail] = useState('');
+  const [editEvIcon, setEditEvIcon] = useState<ManualEventIcon>('flag');
 
   // Sync drafts when switching patient
   useEffect(() => {
@@ -219,11 +243,12 @@ export const PatientOverviewTab = ({
     if (!evTitle.trim()) return;
     const next = [
       ...(patient.clinicalEvents || []),
-      { id: `ev-${Date.now()}`, date: evDate, title: evTitle.trim(), kind: 'clin' as const },
+      { id: `ev-${Date.now()}`, date: evDate, title: evTitle.trim(), kind: 'clin' as const, icon: evIcon },
     ];
     onUpdatePatient(patient.id, { clinicalEvents: next });
     setEvTitle('');
     setEvDate(todayISO);
+    setEvIcon('flag');
     setShowAddEv(false);
   };
 
@@ -238,18 +263,19 @@ export const PatientOverviewTab = ({
     if (editingEvId === evId) setEditingEvId(null);
   };
 
-  const handleStartEditEvent = (ev: { id: string; date: string; title: string; detail?: string }) => {
+  const handleStartEditEvent = (ev: { id: string; date: string; title: string; detail?: string; icon?: ManualEventIcon }) => {
     setEditingEvId(ev.id);
     setEditEvDate(ev.date);
     setEditEvTitle(ev.title);
     setEditEvDetail(ev.detail || '');
+    setEditEvIcon(ev.icon || 'flag');
   };
 
   const handleSaveEditEvent = (evId: string, manualId?: string) => {
     if (!editEvTitle.trim()) return;
     if (manualId) {
       const next = (patient.clinicalEvents || []).map(e =>
-        e.id === manualId ? { ...e, date: editEvDate, title: editEvTitle.trim() } : e
+        e.id === manualId ? { ...e, date: editEvDate, title: editEvTitle.trim(), icon: editEvIcon } : e
       );
       onUpdatePatient(patient.id, { clinicalEvents: next });
     } else {
@@ -709,11 +735,33 @@ export const PatientOverviewTab = ({
           {showAddEv && (
             <div className="tl-add-box">
               <div className="tl-presets">
-                {['Picco febbrile > 38.5 °C', 'Tracheostomia', 'Avvio CRRT', 'Estubazione', 'Re-IOT', 'Broncoscopia', 'Intervento chirurgico'].map(preset => (
-                  <button key={preset} type="button" className="tl-preset-chip" onClick={() => setEvTitle(preset)}>
-                    {preset}
+                {EVENT_PRESETS.map(preset => (
+                  <button
+                    key={preset.label}
+                    type="button"
+                    className="tl-preset-chip"
+                    onClick={() => { setEvTitle(preset.label); setEvIcon(preset.icon); }}
+                  >
+                    {preset.label}
                   </button>
                 ))}
+              </div>
+              <div className="tl-icon-picker" role="radiogroup" aria-label="Simbolo evento">
+                <span className="muted" style={{ fontSize: '10.5px', marginRight: 2 }}>Simbolo:</span>
+                {MANUAL_ICONS.map(ic => {
+                  const Ic = ic.Icon;
+                  return (
+                    <button
+                      key={ic.key}
+                      type="button"
+                      className={`tl-pick-btn ${evIcon === ic.key ? 'active' : ''}`}
+                      onClick={() => setEvIcon(ic.key)}
+                      title={ic.label}
+                    >
+                      <Ic size={12} />
+                    </button>
+                  );
+                })}
               </div>
               <div className="ov-inline-add">
                 <input type="date" value={evDate} onChange={e => setEvDate(e.target.value)} />
@@ -735,6 +783,24 @@ export const PatientOverviewTab = ({
               if (isEditing) {
                 return (
                   <div key={ev.id} className="tl-edit-row">
+                    {ev.manualId && (
+                      <div className="tl-icon-picker" style={{ width: '100%' }}>
+                        {MANUAL_ICONS.map(ic => {
+                          const Ic = ic.Icon;
+                          return (
+                            <button
+                              key={ic.key}
+                              type="button"
+                              className={`tl-pick-btn ${editEvIcon === ic.key ? 'active' : ''}`}
+                              onClick={() => setEditEvIcon(ic.key)}
+                              title={ic.label}
+                            >
+                              <Ic size={12} />
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
                     <input type="date" value={editEvDate} onChange={e => setEditEvDate(e.target.value)} />
                     <input
                       type="text"
@@ -761,7 +827,10 @@ export const PatientOverviewTab = ({
                   </div>
                 );
               }
-              const catMeta = CAT_ICON[ev.category] || CAT_ICON.manual;
+              const manualMeta = ev.icon ? MANUAL_ICONS.find(x => x.key === ev.icon) : undefined;
+              const catMeta = manualMeta
+                ? { Icon: manualMeta.Icon, label: manualMeta.label, cls: manualMeta.cls || 'tl-ico-neutral' }
+                : (CAT_ICON[ev.category] || CAT_ICON.manual);
               const CatIcon = catMeta.Icon;
               return (
                 <div key={ev.id} className="tl-item">

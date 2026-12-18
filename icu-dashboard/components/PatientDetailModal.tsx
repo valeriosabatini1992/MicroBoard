@@ -52,6 +52,24 @@ export const PatientDetailModal = () => {
   const [showAbxHistory, setShowAbxHistory] = useState(false);
   const [examTab, setExamTab] = useState<'overview' | 'lab' | 'micro' | 'rad'>('overview');
   const [labSubTab, setLabSubTab] = useState<'blood' | 'ega' | 'infect'>('blood');
+  const [seenTabs, setSeenTabs] = useState<Record<string, { infect?: string; micro?: string }>>(() => {
+    if (typeof window === 'undefined') return {};
+    try {
+      return JSON.parse(localStorage.getItem('microboard_seen_tabs_v1') || '{}');
+    } catch {
+      return {};
+    }
+  });
+
+  const markTabSeen = (pid: string, which: 'infect' | 'micro', sig: string) => {
+    if (!sig) return;
+    setSeenTabs(prev => {
+      if (prev[pid]?.[which] === sig) return prev;
+      const next = { ...prev, [pid]: { ...(prev[pid] || {}), [which]: sig } };
+      try { localStorage.setItem('microboard_seen_tabs_v1', JSON.stringify(next)); } catch {}
+      return next;
+    });
+  };
 
   useEffect(() => {
     setExamTab('overview');
@@ -1077,7 +1095,10 @@ export const PatientDetailModal = () => {
                   }
 
                   const infLabs = simulateInfectiousLab(currentPatient);
-                  const infectLevel: 'crit' | 'warn' | null = infLabs.some(r => r.interp === 'pos') ? 'warn' : null;
+                  const recentInfPos = infLabs.filter(r => r.interp === 'pos' && daysSince(r.date) <= 3);
+                  const infSig = recentInfPos.map(r => `${r.id}:${r.date}`).sort().join('|');
+                  const infUnseen = Boolean(infSig) && seenTabs[currentPatient.id]?.infect !== infSig;
+                  const infectLevel: 'crit' | 'warn' | null = infUnseen ? 'warn' : null;
 
                   const labLevel: 'crit' | 'warn' | null =
                     bloodLevel === 'crit' || egaLevel === 'crit'
@@ -1087,10 +1108,15 @@ export const PatientDetailModal = () => {
                       : null;
 
                   const microSamples = isLisMicroBed(currentPatient.bed) ? simulateLisMicro(currentPatient) : ss;
-                  const microLevel: 'crit' | 'warn' | null = microSamples.some(s => s.result === 'pos' && (s.mdro || s.cat === 'sig'))
-                    ? 'crit'
-                    : microSamples.some(s => s.result === 'pos' || s.result === 'pending')
-                    ? 'warn'
+                  const recentMicroPos = microSamples.filter(s => {
+                    if (s.result !== 'pos') return false;
+                    const refDate = s.receivedAt ? s.receivedAt.slice(0, 10) : s.date;
+                    return daysSince(refDate) <= 3;
+                  });
+                  const microSig = recentMicroPos.map(s => `${s.id}:${s.date}`).sort().join('|');
+                  const microUnseen = Boolean(microSig) && seenTabs[currentPatient.id]?.micro !== microSig;
+                  const microLevel: 'crit' | 'warn' | null = microUnseen
+                    ? (recentMicroPos.some(s => Boolean(s.mdro) || s.cat === 'sig') ? 'crit' : 'warn')
                     : null;
 
                   const radReports = simulateRadiology(currentPatient);
@@ -1120,7 +1146,10 @@ export const PatientDetailModal = () => {
                               role="tab"
                               aria-selected={examTab === k}
                               className={`exam-tab ${examTab === k ? 'active' : ''}`}
-                              onClick={() => setExamTab(k)}
+                              onClick={() => {
+                                setExamTab(k);
+                                if (k === 'micro' && microSig) markTabSeen(currentPatient.id, 'micro', microSig);
+                              }}
                               title={
                                 anom === 'crit'
                                   ? `${label}: presenti valori critici o MDRO`
@@ -1149,7 +1178,10 @@ export const PatientDetailModal = () => {
                               role="tab"
                               aria-selected={labSubTab === sk}
                               className={`lab-subtab ${labSubTab === sk ? 'active' : ''}`}
-                              onClick={() => setLabSubTab(sk)}
+                              onClick={() => {
+                                setLabSubTab(sk);
+                                if (sk === 'infect' && infSig) markTabSeen(currentPatient.id, 'infect', infSig);
+                              }}
                               title={tip}
                             >
                               <span>{slabel}</span>

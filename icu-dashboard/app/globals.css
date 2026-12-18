@@ -3691,3 +3691,21 @@ th {
 .tl-item { align-items: center; }
 .tl-actions { opacity: 0; pointer-events: none; transition: opacity 0.14s ease; }
 .tl-item:hover .tl-actions, .tl-item:focus-within .tl-actions { opacity: 1; pointer-events: auto; }
+
+/* ===== Selettore icone eventi personalizzati nella Timeline ===== */
+.tl-icon-picker { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; margin: 5px 0 4px; }
+.tl-pick-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 5px;
+  border: 1px solid var(--line-strong);
+  background: #ffffff;
+  color: #475569;
+  cursor: pointer;
+  transition: background 0.12s, border-color 0.12s, color 0.12s;
+}
+.tl-pick-btn:hover { background: #f1f5f9; color: #0f172a; }
+.tl-pick-btn.active { background: #0f172a; border-color: #0f172a; color: #ffffff; }

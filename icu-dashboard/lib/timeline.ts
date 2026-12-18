@@ -1,4 +1,4 @@
-import { Patient, Sample, AntibioticTherapy, PatientDevice } from './types';
+import { Patient, Sample, AntibioticTherapy, PatientDevice, ManualEventIcon } from './types';
 import { isLisMicroBed, simulateLisMicro, simulateRadiology } from './lisSim';
 
 export type TimelineCategory = 'admit' | 'micro' | 'abx' | 'device' | 'iso' | 'img' | 'manual';
@@ -11,7 +11,19 @@ export interface TimelineEvent {
   detail?: string;
   major?: boolean;
   manualId?: string;
+  icon?: ManualEventIcon;
 }
+
+// Ordine cronologico intra-giornaliero (0 = primo evento della giornata -> va più in basso)
+const INTRA_DAY_RANK: Record<TimelineCategory, number> = {
+  admit: 0,
+  iso: 1,
+  abx: 2,
+  micro: 3,
+  img: 4,
+  device: 5,
+  manual: 6,
+};
 
 /** Costruisce automaticamente la timeline degli eventi clinici rilevanti del ricovero */
 export function buildPatientTimeline(
@@ -103,6 +115,7 @@ export function buildPatientTimeline(
       title: m.title,
       major: true,
       manualId: m.id,
+      icon: m.icon,
     });
   }
 
@@ -111,15 +124,25 @@ export function buildPatientTimeline(
 
   return events
     .filter(ev => !hidden.has(ev.id))
-    .map(ev => {
+    .map((ev, idx) => {
       const ov = overrides[ev.id];
-      if (!ov) return ev;
-      return {
-        ...ev,
-        date: ov.date ?? ev.date,
-        title: ov.title ?? ev.title,
-        detail: ov.detail !== undefined ? ov.detail : ev.detail,
-      };
+      const base = ov
+        ? {
+            ...ev,
+            date: ov.date ?? ev.date,
+            title: ov.title ?? ev.title,
+            detail: ov.detail !== undefined ? ov.detail : ev.detail,
+          }
+        : ev;
+      return { base, idx };
     })
-    .sort((a, b) => b.date.localeCompare(a.date));
+    .sort((a, b) => {
+      const cmp = b.base.date.localeCompare(a.base.date);
+      if (cmp !== 0) return cmp;
+      // Stesso giorno: il primo evento (rank più basso o inserito prima) va PIÙ IN BASSO
+      const rankDiff = (INTRA_DAY_RANK[b.base.category] ?? 5) - (INTRA_DAY_RANK[a.base.category] ?? 5);
+      if (rankDiff !== 0) return rankDiff;
+      return b.idx - a.idx;
+    })
+    .map(x => x.base);
 }

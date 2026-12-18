@@ -100,7 +100,8 @@ export const LabResultsPanel = ({ patient, antibiotics }: { patient: Patient; an
 
   const q = query.trim().toLowerCase();
   const allDates = series['PCR']?.map(p => p.date) ?? [];
-  const dates = allDates.slice(-nCols);
+  // Prelievo più recente a SINISTRA (subito accanto al nome dell'esame)
+  const dates = [...allDates.slice(-nCols)].reverse();
   const lastDate = allDates[allDates.length - 1];
 
   const showRoutine = view === 'all' || view === 'routine';

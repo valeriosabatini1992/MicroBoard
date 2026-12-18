@@ -55,11 +55,14 @@ export interface HandoverSbar {
   updatedAt?: string;
 }
 
+export type ManualEventIcon = 'flag' | 'fever' | 'airway' | 'surgery' | 'crrt' | 'img' | 'micro' | 'abx' | 'heart';
+
 export interface ManualClinicalEvent {
   id: string;
   date: string; // YYYY-MM-DD
   title: string;
   kind?: 'proc' | 'clin' | 'img';
+  icon?: ManualEventIcon;
 }
 
 export interface Patient {
