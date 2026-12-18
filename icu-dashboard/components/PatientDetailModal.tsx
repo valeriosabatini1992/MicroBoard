@@ -12,7 +12,7 @@ import { RadiologyPanel } from './RadiologyPanel';
 import { LisMicroPanel } from './LisMicroPanel';
 import { SpecialExamsPanel } from './SpecialExamsPanel';
 import { PatientOverviewTab } from './PatientOverviewTab';
-import { isLisMicroBed, simulateLisMicro } from '@/lib/lisSim';
+import { isLisMicroBed, simulateLisMicro, simulateLabs, simulateEga, simulateInfectiousLab, simulateRadiology, flagOf, LAB_PANELS } from '@/lib/lisSim';
 
 const SHORT_CAT: Record<string, string> = {
   sig: '🔴 Infezione',
@@ -50,12 +50,29 @@ export const PatientDetailModal = () => {
   const [confirmDeletePatient, setConfirmDeletePatient] = useState(false);
   const [moreMenuOpen, setMoreMenuOpen] = useState(false);
   const [showAbxHistory, setShowAbxHistory] = useState(false);
-  const [examTab, setExamTab] = useState<'overview' | 'lab' | 'ega' | 'special' | 'micro' | 'rad'>('overview');
+  const [examTab, setExamTab] = useState<'overview' | 'lab' | 'micro' | 'rad'>('overview');
+  const [labSubTab, setLabSubTab] = useState<'blood' | 'ega' | 'infect'>('blood');
 
   useEffect(() => {
     setExamTab('overview');
+    setLabSubTab('blood');
     setMoreMenuOpen(false);
   }, [ui.pid]);
+
+  const handleJumpFromOverview = (target: 'lab' | 'ega' | 'infect' | 'micro' | 'rad') => {
+    if (target === 'ega') {
+      setExamTab('lab');
+      setLabSubTab('ega');
+    } else if (target === 'infect') {
+      setExamTab('lab');
+      setLabSubTab('infect');
+    } else if (target === 'lab') {
+      setExamTab('lab');
+      setLabSubTab('blood');
+    } else {
+      setExamTab(target);
+    }
+  };
 
   // Device Management State
   const [showAddDevice, setShowAddDevice] = useState(false);
@@ -297,15 +314,18 @@ export const PatientDetailModal = () => {
               {/* Ultra-Compact Top Bar */}
               <div className="p-modal-header">
                 <div className="p-modal-header-left">
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-                    <h2 id="modal-patient-title" className="p-modal-title">
-                      Letto {currentPatient.bed}
-                    </h2>
-                    <span className="p-header-badge">{currentPatient.code}</span>
-                    {currentPatient.isDemo && <span className="badge demo-badge">Letto demo</span>}
-                    <span className="muted p-patient-meta">
-                      {currentPatient.age}a {currentPatient.sex} • Ricoverato {fmtShortDate(currentPatient.admitted)} (gg {daysSince(currentPatient.admitted) + 1})
-                    </span>
+                  <div className="p-hdr-row">
+                    <div className="p-hdr-demo-group">
+                      <h2 id="modal-patient-title" className="p-modal-title">
+                        Letto {currentPatient.bed}
+                      </h2>
+                      <span className="p-header-badge">{currentPatient.code}</span>
+                      <span className="muted p-patient-meta">
+                        {currentPatient.age}a {currentPatient.sex} · Ricoverato {fmtShortDate(currentPatient.admitted)} (G{daysSince(currentPatient.admitted) + 1})
+                      </span>
+                    </div>
+                    <span className="p-hdr-sep" aria-hidden="true" />
+                    <div className="p-hdr-clin-group">
 
                     {/* Via aerea (IOT / TRK) */}
                     <div 
@@ -586,6 +606,7 @@ export const PatientDetailModal = () => {
                         </div>
                       )}
                     </div>
+                    </div>
                   </div>
                 </div>
 
@@ -606,7 +627,7 @@ export const PatientDetailModal = () => {
                   <button 
                     type="button" 
                     className="btn small primary p-btn-add"
-                    style={{ background: '#0F766E', borderColor: '#0F766E' }}
+                    style={{ background: '#0F172A', borderColor: '#0F172A' }}
                     onClick={() => {
                       document.dispatchEvent(new CustomEvent('open-abx-modal', { detail: { pid: currentPatient.id } }));
                     }}
@@ -1031,26 +1052,117 @@ export const PatientDetailModal = () => {
                 </div>
               </div>
 
-              {/* Main Body: Tab Riepilogo (default) + Tab Esami */}
+              {/* Main Body: 4 Tab principali uniformi con indicatori di anomalia */}
               <div className="p-modal-body">
-                <div className="exam-tabs" role="tablist">
-                  {([
-                    ['overview', 'Riepilogo'],
-                    ['lab', 'Laboratorio'],
-                    ['ega', 'EGA'],
-                    ['special', 'Infettivologia Lab'],
-                    ['micro', 'Microbiologia'],
-                    ['rad', 'Radiologia'],
-                  ] as const).map(([k, label]) => {
-                    const microCount = isLisMicroBed(currentPatient.bed) ? simulateLisMicro(currentPatient).length : ss.length;
-                    return (
-                      <button key={k} type="button" role="tab" aria-selected={examTab === k} className={`exam-tab ${examTab === k ? 'active' : ''}`} onClick={() => setExamTab(k)}>
-                        {label}{k === 'micro' && ` (${microCount})`}
-                      </button>
-                    );
-                  })}
-                </div>
-                <div key={examTab} className="tab-fade-in">
+                {(() => {
+                  // Calcolo indicatori di anomalia (crit = rosso, warn = ambra, null = ok)
+                  const labs = simulateLabs(currentPatient);
+                  let bloodLevel: 'crit' | 'warn' | null = null;
+                  for (const panel of LAB_PANELS) {
+                    for (const prm of panel.params) {
+                      const pts = labs[prm.code];
+                      if (!pts?.length) continue;
+                      const f = flagOf(prm, pts[pts.length - 1].value);
+                      if (f === 'HH' || f === 'LL') bloodLevel = 'crit';
+                      else if (f !== 'N' && bloodLevel !== 'crit') bloodLevel = 'warn';
+                    }
+                  }
+
+                  const egas = simulateEga(currentPatient);
+                  const lastEga = egas[egas.length - 1];
+                  let egaLevel: 'crit' | 'warn' | null = null;
+                  if (lastEga) {
+                    if (lastEga.pf < 150 || lastEga.lac >= 4 || lastEga.ph < 7.20 || lastEga.ph > 7.60) egaLevel = 'crit';
+                    else if (lastEga.pf < 300 || lastEga.lac > 2 || lastEga.ph < 7.35 || lastEga.ph > 7.45) egaLevel = 'warn';
+                  }
+
+                  const infLabs = simulateInfectiousLab(currentPatient);
+                  const infectLevel: 'crit' | 'warn' | null = infLabs.some(r => r.interp === 'pos') ? 'warn' : null;
+
+                  const labLevel: 'crit' | 'warn' | null =
+                    bloodLevel === 'crit' || egaLevel === 'crit'
+                      ? 'crit'
+                      : bloodLevel === 'warn' || egaLevel === 'warn' || infectLevel === 'warn'
+                      ? 'warn'
+                      : null;
+
+                  const microSamples = isLisMicroBed(currentPatient.bed) ? simulateLisMicro(currentPatient) : ss;
+                  const microLevel: 'crit' | 'warn' | null = microSamples.some(s => s.result === 'pos' && (s.mdro || s.cat === 'sig'))
+                    ? 'crit'
+                    : microSamples.some(s => s.result === 'pos' || s.result === 'pending')
+                    ? 'warn'
+                    : null;
+
+                  const radReports = simulateRadiology(currentPatient);
+                  const radLevel: 'crit' | 'warn' | null = radReports.some(r => r.status === 'in attesa') ? 'warn' : null;
+
+                  const tabAnom: Record<'overview' | 'lab' | 'micro' | 'rad', 'crit' | 'warn' | null> = {
+                    overview: null,
+                    lab: labLevel,
+                    micro: microLevel,
+                    rad: radLevel,
+                  };
+
+                  return (
+                    <>
+                      <div className="exam-tabs" role="tablist">
+                        {([
+                          ['overview', 'Riepilogo'],
+                          ['lab', 'Laboratorio'],
+                          ['micro', 'Microbiologia'],
+                          ['rad', 'Radiologia'],
+                        ] as const).map(([k, label]) => {
+                          const anom = tabAnom[k];
+                          return (
+                            <button
+                              key={k}
+                              type="button"
+                              role="tab"
+                              aria-selected={examTab === k}
+                              className={`exam-tab ${examTab === k ? 'active' : ''}`}
+                              onClick={() => setExamTab(k)}
+                              title={
+                                anom === 'crit'
+                                  ? `${label}: presenti valori critici o MDRO`
+                                  : anom === 'warn'
+                                  ? `${label}: presenti valori fuori range o esami in attesa`
+                                  : label
+                              }
+                            >
+                              <span>{label}</span>
+                              {anom && <span className={`tab-anom-dot ${anom}`} aria-label={anom === 'crit' ? 'Critico' : 'Attenzione'} />}
+                            </button>
+                          );
+                        })}
+                      </div>
+
+                      {examTab === 'lab' && (
+                        <div className="lab-subtabs" role="tablist" aria-label="Sottosezioni Laboratorio">
+                          {([
+                            ['blood', 'Ematochimici', 'Esami ematici di routine, TDM e pannelli mirati', bloodLevel],
+                            ['ega', 'Emogasanalisi (EGA)', 'Emogasanalisi arteriosa / venosa giornaliera e storico P/F', egaLevel],
+                            ['infect', 'Infettivologia Lab', 'Marcatori fungini, sierologia, virologia e antigeni urinari', infectLevel],
+                          ] as const).map(([sk, slabel, tip, sanom]) => (
+                            <button
+                              key={sk}
+                              type="button"
+                              role="tab"
+                              aria-selected={labSubTab === sk}
+                              className={`lab-subtab ${labSubTab === sk ? 'active' : ''}`}
+                              onClick={() => setLabSubTab(sk)}
+                              title={tip}
+                            >
+                              <span>{slabel}</span>
+                              {sanom && <span className={`tab-anom-dot ${sanom}`} />}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                    </>
+                  );
+                })()}
+
+                <div key={examTab === 'lab' ? `lab-${labSubTab}` : examTab} className="tab-fade-in">
                 {examTab === 'overview' && (
                   <PatientOverviewTab
                     patient={currentPatient}
@@ -1061,12 +1173,12 @@ export const PatientDetailModal = () => {
                     onDeleteAntibiotic={deleteAntibiotic}
                     onAddDevice={addDevice}
                     onDeleteDevice={deleteDevice}
-                    onJumpTab={setExamTab}
+                    onJumpTab={handleJumpFromOverview}
                   />
                 )}
-                {examTab === 'lab' && <LabResultsPanel patient={currentPatient} antibiotics={patientAbx} />}
-                {examTab === 'ega' && <EgaPanel patient={currentPatient} />}
-                {examTab === 'special' && <SpecialExamsPanel patient={currentPatient} />}
+                {examTab === 'lab' && labSubTab === 'blood' && <LabResultsPanel patient={currentPatient} antibiotics={patientAbx} />}
+                {examTab === 'lab' && labSubTab === 'ega' && <EgaPanel patient={currentPatient} />}
+                {examTab === 'lab' && labSubTab === 'infect' && <SpecialExamsPanel patient={currentPatient} />}
                 {examTab === 'rad' && <RadiologyPanel patient={currentPatient} />}
                 {examTab === 'micro' && isLisMicroBed(currentPatient.bed) && <LisMicroPanel patient={currentPatient} />}
                 {examTab === 'micro' && !isLisMicroBed(currentPatient.bed) && (<>

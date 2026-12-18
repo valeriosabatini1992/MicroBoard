@@ -3586,3 +3586,108 @@ th {
 .sb-pres-link:hover { background: rgba(255, 255, 255, 0.06); color: #2dd4bf; }
 .sb-pres-mini { color: #94a3b8; display: inline-flex; padding: 4px; border-radius: 6px; margin-bottom: 4px; }
 .sb-pres-mini:hover { color: #2dd4bf; background: rgba(255, 255, 255, 0.06); }
+
+/* ===== Redesign Scheda Paziente: 4 Tab + Anomalia, Palette Semantica, Valori Chiave, SBAR neutra, Timeline icone ===== */
+.p-hdr-row { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+.p-hdr-demo-group { display: inline-flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+.p-hdr-sep { width: 1px; height: 18px; background: var(--line-strong); flex-shrink: 0; }
+.p-hdr-clin-group { display: inline-flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+
+/* Tab principali: attivo ben visibile + pallino anomalia */
+.exam-tabs { gap: 4px; border-bottom: 1px solid #e2e8f0; margin-bottom: 8px; }
+.exam-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #64748b;
+  border-radius: 7px 7px 0 0;
+  border-bottom: 3px solid transparent;
+  transition: background 0.14s, color 0.14s, border-color 0.14s;
+}
+.exam-tab:hover { background: #f8fafc; color: #0f172a; }
+.exam-tab.active {
+  background: #f0f9ff;
+  color: #0f172a;
+  font-weight: 700;
+  border-bottom-color: #0284c7;
+}
+.tab-anom-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+.tab-anom-dot.crit { background: #be123c; box-shadow: 0 0 0 2px rgba(190, 18, 60, 0.18); }
+.tab-anom-dot.warn { background: #d97706; }
+
+/* Sotto-tab dentro Laboratorio (Ematochimici · Emogasanalisi · Infettivologia Lab) */
+.lab-subtabs {
+  display: inline-flex;
+  gap: 4px;
+  background: #f1f5f9;
+  padding: 3px;
+  border-radius: 8px;
+  margin-bottom: 8px;
+}
+.lab-subtab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: none;
+  background: transparent;
+  padding: 4px 11px;
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #475569;
+  cursor: pointer;
+  transition: background 0.14s, color 0.14s;
+}
+.lab-subtab:hover { color: #0f172a; }
+.lab-subtab.active { background: #ffffff; color: #0f172a; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08); }
+
+/* Valori chiave: colori semantici visibili (fix specificità) + alto contrasto unità */
+.ov-kpi { padding: 7px 9px; gap: 2px; }
+.ov-kpi.sev-crit { background: #fff1f2; border-color: #fda4af; }
+.ov-kpi.sev-warn { background: #fffbeb; border-color: #fde68a; }
+.ov-kpi.sev-ok { background: #f8fafc; border-color: #e2e8f0; }
+.ov-kpi-k { font-size: 10.5px; font-weight: 700; color: #475569; letter-spacing: 0.03em; }
+.ov-kpi strong { font-size: 17px; font-weight: 800; line-height: 1.15; }
+.ov-kpi strong.kpi-val-crit { color: #be123c !important; }
+.ov-kpi strong.kpi-val-warn { color: #b45309 !important; }
+.ov-kpi strong.kpi-val-ok { color: #0f172a !important; }
+.ov-kpi-u { font-size: 10.5px; font-weight: 500; color: #475569; }
+
+/* Terapia antibiotica: palette neutra (niente verde di marca sulle righe attive) */
+.ov-card .abx-card.active {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-left: 3px solid #94a3b8;
+}
+.ov-card .abx-days-text { color: #334155; font-weight: 700; }
+
+/* SBAR: lettere S/B/A/R neutre uniformi + Recommendation strutturata */
+.sbar-letter.sbar-neutral {
+  background: #e2e8f0;
+  color: #0f172a;
+}
+.sbar-rec-structured { display: flex; flex-direction: column; gap: 6px; }
+.sbar-todo-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 3px; }
+.sbar-sched-list { display: flex; flex-direction: column; gap: 3px; }
+.sbar-notes-list { border-top: 1px dashed #e2e8f0; padding-top: 5px; display: flex; flex-direction: column; gap: 2px; }
+.sbar-notes-list p { margin: 0; font-size: 12px; color: #475569; }
+
+/* Timeline: icone al posto dei pallini + azioni visibili SOLO all'hover */
+.tl-cat-ico {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+  background: #f1f5f9;
+  color: #475569;
+  flex-shrink: 0;
+}
+.tl-cat-ico.tl-ico-warn { background: #fffbeb; color: #b45309; }
+.tl-item { align-items: center; }
+.tl-actions { opacity: 0; pointer-events: none; transition: opacity 0.14s ease; }
+.tl-item:hover .tl-actions, .tl-item:focus-within .tl-actions { opacity: 1; pointer-events: auto; }

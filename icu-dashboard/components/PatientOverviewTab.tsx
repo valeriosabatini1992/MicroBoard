@@ -1,13 +1,13 @@
 'use client';
 import React, { useEffect, useMemo, useState } from 'react';
-import { Pencil, Trash2, Plus, Check, X, Pill, History, CalendarClock, RotateCcw, Calendar } from 'lucide-react';
+import { Pencil, Trash2, Plus, Check, X, Pill, History, CalendarClock, RotateCcw, Calendar, LogIn, Microscope, Scan, ShieldAlert, Flag } from 'lucide-react';
 import { Patient, Sample, AntibioticTherapy, PatientDevice, HandoverSbar } from '@/lib/types';
 import { fmtDMY, daysSince, todayISO, CLASSIC_DEVICES } from '@/lib/logic';
 import { simulateEga, simulateLabs, getDemoNarrative } from '@/lib/lisSim';
 import { buildPatientTimeline, TimelineCategory } from '@/lib/timeline';
 import { parseRecommendation, isoToDmyShort } from '@/lib/recParser';
 
-type ExamTabKey = 'overview' | 'lab' | 'ega' | 'special' | 'micro' | 'rad';
+type JumpTabKey = 'lab' | 'ega' | 'infect' | 'micro' | 'rad';
 
 interface Props {
   patient: Patient;
@@ -18,17 +18,17 @@ interface Props {
   onDeleteAntibiotic: (id: string) => void;
   onAddDevice: (d: Omit<PatientDevice, 'id'>) => void;
   onDeleteDevice: (id: string) => void;
-  onJumpTab: (tab: ExamTabKey) => void;
+  onJumpTab: (tab: JumpTabKey) => void;
 }
 
-const CAT_DOT: Record<TimelineCategory, string> = {
-  admit: '#0f172a',
-  micro: '#be123c',
-  abx: '#15803d',
-  device: '#0369a1',
-  iso: '#0f766e',
-  img: '#7c3aed',
-  manual: '#d97706',
+const CAT_ICON: Record<TimelineCategory, { Icon: React.ComponentType<{ size?: number }>; label: string; cls: string }> = {
+  admit: { Icon: LogIn, label: 'Ingresso in TI', cls: 'tl-ico-neutral' },
+  micro: { Icon: Microscope, label: 'Microbiologia / Coltura', cls: 'tl-ico-warn' },
+  abx: { Icon: Pill, label: 'Terapia antibiotica', cls: 'tl-ico-neutral' },
+  device: { Icon: Flag, label: 'Presidio', cls: 'tl-ico-neutral' },
+  iso: { Icon: ShieldAlert, label: 'Isolamento', cls: 'tl-ico-warn' },
+  img: { Icon: Scan, label: 'Radiologia / Imaging', cls: 'tl-ico-neutral' },
+  manual: { Icon: Flag, label: 'Evento clinico', cls: 'tl-ico-neutral' },
 };
 
 const SEV_META: Record<NonNullable<HandoverSbar['severity']>, { label: string; cls: string }> = {
@@ -157,15 +157,30 @@ export const PatientOverviewTab = ({
 
   const egas = useMemo(() => simulateEga(patient), [patient]);
   const lastEga = egas[egas.length - 1];
+  const prevEga = egas.length >= 2 ? egas[egas.length - 2] : undefined;
   const labs = useMemo(() => simulateLabs(patient), [patient]);
   const lastLab = (k: string) => {
     const arr = labs[k];
     return arr?.[arr.length - 1]?.value;
   };
+  const prevLab = (k: string) => {
+    const arr = labs[k];
+    return arr && arr.length >= 2 ? arr[arr.length - 2].value : undefined;
+  };
+  const trendArrow = (cur?: number, prev?: number, minDelta = 0.05) => {
+    if (cur === undefined || prev === undefined) return '';
+    if (cur - prev > minDelta) return ' ↑';
+    if (prev - cur > minDelta) return ' ↓';
+    return '';
+  };
   const pcr = lastLab('PCR');
+  const pcrPrev = prevLab('PCR');
   const wbc = lastLab('WBC');
+  const wbcPrev = prevLab('WBC');
   const hb = lastLab('HB');
+  const hbPrev = prevLab('HB');
   const crea = lastLab('CREA');
+  const creaPrev = prevLab('CREA');
 
   const saveHx = () => {
     onUpdatePatient(patient.id, { pmhx: pmhxDraft.trim(), hpi: hpiDraft.trim() });
@@ -360,35 +375,49 @@ export const PatientOverviewTab = ({
               ['recommendation', 'R', 'Recommendation', 'Piano operativo del turno e "se succede X → fai Y". Usa "+ ☐" sotto per aggiungere voci spuntabili...'],
             ] as const).map(([key, letter, title, placeholder]) => (
               <div key={key} className="sbar-row">
-                <div className={`sbar-letter sbar-${letter.toLowerCase()}`}>{letter}</div>
+                <div className="sbar-letter sbar-neutral">{letter}</div>
                 <div className="sbar-content">
                   <span className="ov-field-lbl">{title}</span>
                   {!editingSbar ? (
-                    key === 'recommendation' && effectiveSbar.recommendation ? (
-                      <div className="sbar-rec-view">
-                        {parseRecommendation(effectiveSbar.recommendation).map((item, i) => {
-                          if (item.kind === 'todo') {
-                            return (
-                              <div key={i} className="sbar-check-line">
-                                <span className="sbar-check-box">{item.checked ? '☑' : '☐'}</span>
-                                <span>{item.text}</span>
-                              </div>
-                            );
-                          }
-                          if (item.kind === 'scheduled') {
-                            return (
-                              <div key={i} className="sbar-sched-line">
-                                <span className="sbar-sched-pill">
-                                  <Calendar size={10} /> {item.dateLabel}{item.time ? ` ${item.time}` : ''}
-                                </span>
-                                <span>{item.text}</span>
-                              </div>
-                            );
-                          }
-                          return <p key={i}>{item.text}</p>;
-                        })}
-                      </div>
-                    ) : (
+                    key === 'recommendation' && effectiveSbar.recommendation ? (() => {
+                      const parsed = parseRecommendation(effectiveSbar.recommendation);
+                      const todos = parsed.filter((x): x is Extract<typeof x, { kind: 'todo' }> => x.kind === 'todo');
+                      const scheds = parsed.filter((x): x is Extract<typeof x, { kind: 'scheduled' }> => x.kind === 'scheduled');
+                      const plains = parsed.filter((x): x is Extract<typeof x, { kind: 'plain' }> => x.kind === 'plain');
+                      return (
+                        <div className="sbar-rec-structured">
+                          {todos.length > 0 && (
+                            <ul className="sbar-todo-list">
+                              {todos.map((item, i) => (
+                                <li key={`t-${i}`} className="sbar-check-line">
+                                  <span className="sbar-check-box">{item.checked ? '☑' : '☐'}</span>
+                                  <span>{item.text}</span>
+                                </li>
+                              ))}
+                            </ul>
+                          )}
+                          {scheds.length > 0 && (
+                            <div className="sbar-sched-list">
+                              {scheds.map((item, i) => (
+                                <div key={`s-${i}`} className="sbar-sched-line">
+                                  <span className="sbar-sched-pill">
+                                    <Calendar size={10} /> {item.dateLabel}{item.time ? ` ${item.time}` : ''}
+                                  </span>
+                                  <span>{item.text}</span>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                          {plains.length > 0 && (
+                            <div className="sbar-notes-list">
+                              {plains.map((item, i) => (
+                                <p key={`p-${i}`}>{item.text}</p>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })() : (
                       <p className={effectiveSbar[key] ? '' : 'muted'}>
                         {effectiveSbar[key] || placeholder}
                       </p>
@@ -466,53 +495,70 @@ export const PatientOverviewTab = ({
             <span className="muted" style={{ fontSize: '10.5px' }}>Clicca per aprire la tab</span>
           </div>
           <div className="ov-kpi-grid">
-            {lastEga && (
-              <>
-                <button type="button" className="ov-kpi" onClick={() => onJumpTab('ega')}>
-                  <span className="ov-kpi-k">P/F</span>
-                  <strong className={lastEga.pf < 150 ? 'snap-crit' : lastEga.pf < 300 ? 'snap-warn' : 'snap-ok'}>{lastEga.pf}</strong>
-                  <span className="ov-kpi-u">FiO₂ {lastEga.fio2}%</span>
+            {lastEga && (() => {
+              const pfSev = lastEga.pf < 150 ? 'crit' : lastEga.pf < 300 ? 'warn' : 'ok';
+              const lacSev = lastEga.lac >= 4 ? 'crit' : lastEga.lac > 2 ? 'warn' : 'ok';
+              const phSev = lastEga.ph < 7.20 || lastEga.ph > 7.60 ? 'crit' : lastEga.ph < 7.35 || lastEga.ph > 7.45 ? 'warn' : 'ok';
+              return (
+                <>
+                  <button type="button" className={`ov-kpi sev-${pfSev}`} onClick={() => onJumpTab('ega')} title="Emogasanalisi (EGA): rapporto PaO₂/FiO₂">
+                    <span className="ov-kpi-k">P/F</span>
+                    <strong className={`kpi-val-${pfSev}`}>{lastEga.pf}{trendArrow(lastEga.pf, prevEga?.pf, 10)}</strong>
+                    <span className="ov-kpi-u">FiO₂ {lastEga.fio2}%</span>
+                  </button>
+                  <button type="button" className={`ov-kpi sev-${lacSev}`} onClick={() => onJumpTab('ega')} title="Emogasanalisi (EGA): lattati arteriosi">
+                    <span className="ov-kpi-k">Lattati</span>
+                    <strong className={`kpi-val-${lacSev}`}>{lastEga.lac.toFixed(1)}{trendArrow(lastEga.lac, prevEga?.lac, 0.2)}</strong>
+                    <span className="ov-kpi-u">mmol/L</span>
+                  </button>
+                  <button type="button" className={`ov-kpi sev-${phSev}`} onClick={() => onJumpTab('ega')} title="Emogasanalisi (EGA): pH">
+                    <span className="ov-kpi-k">pH</span>
+                    <strong className={`kpi-val-${phSev}`}>{lastEga.ph.toFixed(2)}{trendArrow(lastEga.ph, prevEga?.ph, 0.02)}</strong>
+                    <span className="ov-kpi-u">EGA {lastEga.time}</span>
+                  </button>
+                </>
+              );
+            })()}
+            {pcr !== undefined && (() => {
+              const sev = pcr > 15 ? 'warn' : pcr > 0.5 ? 'warn' : 'ok';
+              return (
+                <button type="button" className={`ov-kpi sev-${sev}`} onClick={() => onJumpTab('lab')} title="Vai a Laboratorio → Ematochimici">
+                  <span className="ov-kpi-k">PCR</span>
+                  <strong className={`kpi-val-${sev}`}>{pcr}{trendArrow(pcr, pcrPrev, 0.5)}</strong>
+                  <span className="ov-kpi-u">mg/dL</span>
                 </button>
-                <button type="button" className="ov-kpi" onClick={() => onJumpTab('ega')}>
-                  <span className="ov-kpi-k">Lattati</span>
-                  <strong className={lastEga.lac >= 4 ? 'snap-crit' : lastEga.lac > 2 ? 'snap-warn' : ''}>{lastEga.lac.toFixed(1)}</strong>
-                  <span className="ov-kpi-u">mmol/L</span>
+              );
+            })()}
+            {wbc !== undefined && (() => {
+              const sev = wbc < 1 || wbc >= 30 ? 'crit' : wbc > 10 || wbc < 4 ? 'warn' : 'ok';
+              return (
+                <button type="button" className={`ov-kpi sev-${sev}`} onClick={() => onJumpTab('lab')} title="Vai a Laboratorio → Ematochimici">
+                  <span className="ov-kpi-k">WBC</span>
+                  <strong className={`kpi-val-${sev}`}>{wbc}{trendArrow(wbc, wbcPrev, 0.4)}</strong>
+                  <span className="ov-kpi-u">10³/µL</span>
                 </button>
-                <button type="button" className="ov-kpi" onClick={() => onJumpTab('ega')}>
-                  <span className="ov-kpi-k">pH</span>
-                  <strong className={lastEga.ph < 7.30 || lastEga.ph > 7.50 ? 'snap-warn' : ''}>{lastEga.ph.toFixed(2)}</strong>
-                  <span className="ov-kpi-u">{lastEga.time}</span>
+              );
+            })()}
+            {hb !== undefined && (() => {
+              const sev = hb < 7.5 ? 'crit' : hb < 12 ? 'warn' : 'ok';
+              return (
+                <button type="button" className={`ov-kpi sev-${sev}`} onClick={() => onJumpTab('lab')} title="Vai a Laboratorio → Ematochimici">
+                  <span className="ov-kpi-k">Hb</span>
+                  <strong className={`kpi-val-${sev}`}>{hb}{trendArrow(hb, hbPrev, 0.3)}</strong>
+                  <span className="ov-kpi-u">g/dL</span>
                 </button>
-              </>
-            )}
-            {pcr !== undefined && (
-              <button type="button" className="ov-kpi" onClick={() => onJumpTab('lab')}>
-                <span className="ov-kpi-k">PCR</span>
-                <strong className={pcr > 10 ? 'snap-warn' : ''}>{pcr}</strong>
-                <span className="ov-kpi-u">mg/dL</span>
-              </button>
-            )}
-            {wbc !== undefined && (
-              <button type="button" className="ov-kpi" onClick={() => onJumpTab('lab')}>
-                <span className="ov-kpi-k">WBC</span>
-                <strong className={wbc > 12 || wbc < 4 ? 'snap-warn' : ''}>{wbc}</strong>
-                <span className="ov-kpi-u">10³/µL</span>
-              </button>
-            )}
-            {hb !== undefined && (
-              <button type="button" className="ov-kpi" onClick={() => onJumpTab('lab')}>
-                <span className="ov-kpi-k">Hb</span>
-                <strong className={hb < 8 ? 'snap-crit' : hb < 10 ? 'snap-warn' : ''}>{hb}</strong>
-                <span className="ov-kpi-u">g/dL</span>
-              </button>
-            )}
-            {crea !== undefined && (
-              <button type="button" className="ov-kpi" onClick={() => onJumpTab('lab')}>
-                <span className="ov-kpi-k">Crea</span>
-                <strong className={crea > 2 ? 'snap-warn' : ''}>{crea}</strong>
-                <span className="ov-kpi-u">mg/dL</span>
-              </button>
-            )}
+              );
+            })()}
+            {crea !== undefined && (() => {
+              const sev = crea >= 4 ? 'crit' : crea > 1.2 ? 'warn' : 'ok';
+              return (
+                <button type="button" className={`ov-kpi sev-${sev}`} onClick={() => onJumpTab('lab')} title="Vai a Laboratorio → Ematochimici">
+                  <span className="ov-kpi-k">Crea</span>
+                  <strong className={`kpi-val-${sev}`}>{crea}{trendArrow(crea, creaPrev, 0.1)}</strong>
+                  <span className="ov-kpi-u">mg/dL</span>
+                </button>
+              );
+            })()}
           </div>
         </section>
 
@@ -520,7 +566,7 @@ export const PatientOverviewTab = ({
         <section className="ov-card">
           <div className="ov-card-head">
             <h3 style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-              <Pill size={13} color="#0f766e" /> Terapia antibiotica ({activeAbx.length})
+              <Pill size={13} color="#475569" /> Terapia antibiotica ({activeAbx.length})
             </h3>
             <div style={{ display: 'flex', gap: 5 }}>
               {pastAbx.length > 0 && (
@@ -558,7 +604,7 @@ export const PatientOverviewTab = ({
                     <div className="abx-card-actions">
                       <button
                         type="button"
-                        className="lis-mini-btn col"
+                        className="lis-mini-btn"
                         onClick={() => document.dispatchEvent(new CustomEvent('open-stop-abx-modal', { detail: { antibiotic: a } }))}
                       >
                         Sospendi
@@ -646,7 +692,7 @@ export const PatientOverviewTab = ({
         <section className="ov-card">
           <div className="ov-card-head">
             <h3 style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-              <CalendarClock size={13} color="#0369a1" /> Timeline eventi rilevanti ({timeline.length})
+              <CalendarClock size={13} color="#475569" /> Timeline eventi rilevanti ({timeline.length})
             </h3>
             <div style={{ display: 'flex', gap: 5 }}>
               {hiddenCount > 0 && (
@@ -715,10 +761,14 @@ export const PatientOverviewTab = ({
                   </div>
                 );
               }
+              const catMeta = CAT_ICON[ev.category] || CAT_ICON.manual;
+              const CatIcon = catMeta.Icon;
               return (
                 <div key={ev.id} className="tl-item">
                   <span className="tl-date font-mono">{fmtDMY(ev.date).slice(0, 5)}</span>
-                  <span className="tl-dot" style={{ background: CAT_DOT[ev.category] }} />
+                  <span className={`tl-cat-ico ${catMeta.cls}`} title={catMeta.label}>
+                    <CatIcon size={12} />
+                  </span>
                   <div className="tl-body">
                     <strong className={ev.major ? 'tl-major' : ''}>{ev.title}</strong>
                     {ev.detail && <span className="muted"> — {ev.detail}</span>}
