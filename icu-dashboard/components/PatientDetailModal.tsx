@@ -52,7 +52,7 @@ export const PatientDetailModal = () => {
   const [showAbxHistory, setShowAbxHistory] = useState(false);
   const [examTab, setExamTab] = useState<'overview' | 'lab' | 'micro' | 'rad'>('overview');
   const [labSubTab, setLabSubTab] = useState<'blood' | 'ega' | 'infect'>('blood');
-  const [seenTabs, setSeenTabs] = useState<Record<string, { infect?: string; micro?: string }>>(() => {
+  const [seenTabs, setSeenTabs] = useState<Record<string, { blood?: string; ega?: string; infect?: string; micro?: string; rad?: string }>>(() => {
     if (typeof window === 'undefined') return {};
     try {
       return JSON.parse(localStorage.getItem('microboard_seen_tabs_v1') || '{}');
@@ -61,7 +61,7 @@ export const PatientDetailModal = () => {
     }
   });
 
-  const markTabSeen = (pid: string, which: 'infect' | 'micro', sig: string) => {
+  const markTabSeen = (pid: string, which: 'blood' | 'ega' | 'infect' | 'micro' | 'rad', sig: string) => {
     if (!sig) return;
     setSeenTabs(prev => {
       if (prev[pid]?.[which] === sig) return prev;
@@ -1073,26 +1073,35 @@ export const PatientDetailModal = () => {
               {/* Main Body: 4 Tab principali uniformi con indicatori di anomalia */}
               <div className="p-modal-body">
                 {(() => {
-                  // Calcolo indicatori di anomalia (crit = rosso, warn = ambra, null = ok)
+                  // Calcolo LED "da visionare" (si spengono appena il clinico apre la tab/sotto-tab)
                   const labs = simulateLabs(currentPatient);
-                  let bloodLevel: 'crit' | 'warn' | null = null;
+                  let rawBloodLevel: 'crit' | 'warn' | null = null;
+                  let latestBloodDate = '';
                   for (const panel of LAB_PANELS) {
                     for (const prm of panel.params) {
                       const pts = labs[prm.code];
                       if (!pts?.length) continue;
-                      const f = flagOf(prm, pts[pts.length - 1].value);
-                      if (f === 'HH' || f === 'LL') bloodLevel = 'crit';
-                      else if (f !== 'N' && bloodLevel !== 'crit') bloodLevel = 'warn';
+                      const last = pts[pts.length - 1];
+                      if (last.date > latestBloodDate) latestBloodDate = last.date;
+                      const f = flagOf(prm, last.value);
+                      if (f === 'HH' || f === 'LL') rawBloodLevel = 'crit';
+                      else if (f !== 'N' && rawBloodLevel !== 'crit') rawBloodLevel = 'warn';
                     }
                   }
+                  const bloodSig = rawBloodLevel ? `${latestBloodDate}:${rawBloodLevel}` : '';
+                  const bloodLevel: 'crit' | 'warn' | null =
+                    bloodSig && seenTabs[currentPatient.id]?.blood !== bloodSig ? rawBloodLevel : null;
 
                   const egas = simulateEga(currentPatient);
                   const lastEga = egas[egas.length - 1];
-                  let egaLevel: 'crit' | 'warn' | null = null;
+                  let rawEgaLevel: 'crit' | 'warn' | null = null;
                   if (lastEga) {
-                    if (lastEga.pf < 150 || lastEga.lac >= 4 || lastEga.ph < 7.20 || lastEga.ph > 7.60) egaLevel = 'crit';
-                    else if (lastEga.pf < 300 || lastEga.lac > 2 || lastEga.ph < 7.35 || lastEga.ph > 7.45) egaLevel = 'warn';
+                    if (lastEga.pf < 150 || lastEga.lac >= 4 || lastEga.ph < 7.20 || lastEga.ph > 7.60) rawEgaLevel = 'crit';
+                    else if (lastEga.pf < 300 || lastEga.lac > 2 || lastEga.ph < 7.35 || lastEga.ph > 7.45) rawEgaLevel = 'warn';
                   }
+                  const egaSig = lastEga && rawEgaLevel ? `${lastEga.datetime}:${rawEgaLevel}` : '';
+                  const egaLevel: 'crit' | 'warn' | null =
+                    egaSig && seenTabs[currentPatient.id]?.ega !== egaSig ? rawEgaLevel : null;
 
                   const infLabs = simulateInfectiousLab(currentPatient);
                   const recentInfPos = infLabs.filter(r => r.interp === 'pos' && daysSince(r.date) <= 3);
@@ -1120,7 +1129,10 @@ export const PatientDetailModal = () => {
                     : null;
 
                   const radReports = simulateRadiology(currentPatient);
-                  const radLevel: 'crit' | 'warn' | null = radReports.some(r => r.status === 'in attesa') ? 'warn' : null;
+                  const recentRad = radReports.filter(r => r.status === 'refertato' && daysSince(r.date) <= 2);
+                  const radSig = recentRad.map(r => `${r.id}:${r.date}`).sort().join('|');
+                  const radLevel: 'crit' | 'warn' | null =
+                    radSig && seenTabs[currentPatient.id]?.rad !== radSig ? 'warn' : null;
 
                   const tabAnom: Record<'overview' | 'lab' | 'micro' | 'rad', 'crit' | 'warn' | null> = {
                     overview: null,
@@ -1148,7 +1160,13 @@ export const PatientDetailModal = () => {
                               className={`exam-tab ${examTab === k ? 'active' : ''}`}
                               onClick={() => {
                                 setExamTab(k);
+                                if (k === 'lab') {
+                                  if (labSubTab === 'blood' && bloodSig) markTabSeen(currentPatient.id, 'blood', bloodSig);
+                                  if (labSubTab === 'ega' && egaSig) markTabSeen(currentPatient.id, 'ega', egaSig);
+                                  if (labSubTab === 'infect' && infSig) markTabSeen(currentPatient.id, 'infect', infSig);
+                                }
                                 if (k === 'micro' && microSig) markTabSeen(currentPatient.id, 'micro', microSig);
+                                if (k === 'rad' && radSig) markTabSeen(currentPatient.id, 'rad', radSig);
                               }}
                               title={
                                 anom === 'crit'
@@ -1180,6 +1198,8 @@ export const PatientDetailModal = () => {
                               className={`lab-subtab ${labSubTab === sk ? 'active' : ''}`}
                               onClick={() => {
                                 setLabSubTab(sk);
+                                if (sk === 'blood' && bloodSig) markTabSeen(currentPatient.id, 'blood', bloodSig);
+                                if (sk === 'ega' && egaSig) markTabSeen(currentPatient.id, 'ega', egaSig);
                                 if (sk === 'infect' && infSig) markTabSeen(currentPatient.id, 'infect', infSig);
                               }}
                               title={tip}
