@@ -1,8 +1,25 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="112" fill="#15222E"/>
-  <rect x="180" y="96" width="152" height="320" rx="24" fill="#FFFFFF"/>
-  <rect x="96" y="180" width="320" height="152" rx="24" fill="#FFFFFF"/>
-  <rect x="196" y="112" width="120" height="100" rx="16" fill="#B3203A"/>
-  <rect x="196" y="300" width="120" height="100" rx="16" fill="#0E6F68"/>
-  <circle cx="256" cy="256" r="32" fill="#2354C0"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <radialGradient id="bg" cx="0.5" cy="0.55" r="0.75">
+      <stop offset="0%" stop-color="#0F3340"/>
+      <stop offset="55%" stop-color="#0B1A2A"/>
+      <stop offset="100%" stop-color="#09111E"/>
+    </radialGradient>
+    <linearGradient id="bgrad" gradientUnits="userSpaceOnUse" x1="550" y1="386" x2="738" y2="637">
+      <stop offset="0%" stop-color="#2DD4BF"/>
+      <stop offset="50%" stop-color="#3B82F6"/>
+      <stop offset="100%" stop-color="#6D5BF0"/>
+    </linearGradient>
+  </defs>
+
+  <rect x="0" y="0" width="1024" height="1024" rx="230" ry="230" fill="url(#bg)"/>
+
+  <g transform="translate(512 512) scale(1.8) translate(-513 -511.5)">
+    <path d="M288 637 L352 447 L410 532 L520 386 L520 637 L487 637 L487 497 L413 598 L365 527 L327 637 Z" fill="#FFFFFF"/>
+    <path fill-rule="evenodd" fill="url(#bgrad)" d="
+      M550 386 H652 C702 386 727 410 727 442 C727 466 714 482 698 490
+      C722 499 738 520 738 556 C738 610 702 637 652 637 H550 Z
+      M597 425 H650 C664 425 680 432 680 457 C680 482 664 490 650 490 H597 Z
+      M597 512 H652 C672 512 690 524 690 555 C690 586 672 598 652 598 H597 Z"/>
+  </g>
 </svg>

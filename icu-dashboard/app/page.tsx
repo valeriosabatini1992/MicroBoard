@@ -55,16 +55,30 @@ const Sidebar = () => {
     <aside className={`app-sidebar ${collapsed ? 'collapsed' : ''}`} aria-label="Navigazione principale">
       <div className="sb-brand">
         {!collapsed ? (
-          <div>
-            <span className="sb-eyebrow">TERAPIA INTENSIVA</span>
-            <div className="sb-logo">
-              Micro<span className="sb-logo-grad">Board</span>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <img
+              src="/icons/icon.svg"
+              alt="MicroBoard"
+              width={32}
+              height={32}
+              style={{ borderRadius: 8, flexShrink: 0, boxShadow: '0 2px 8px rgba(0,0,0,0.3)' }}
+            />
+            <div>
+              <span className="sb-eyebrow">TERAPIA INTENSIVA</span>
+              <div className="sb-logo">
+                Micro<span className="sb-logo-grad">Board</span>
+              </div>
             </div>
           </div>
         ) : (
-          <div className="sb-logo sb-logo-mini" title="MicroBoard · Terapia Intensiva">
-            M<span className="sb-logo-grad">B</span>
-          </div>
+          <img
+            src="/icons/icon.svg"
+            alt="MicroBoard"
+            title="MicroBoard · Terapia Intensiva"
+            width={30}
+            height={30}
+            style={{ borderRadius: 7, flexShrink: 0 }}
+          />
         )}
         <button
           type="button"
