@@ -149,14 +149,7 @@ export default function PresentazionePage() {
       {/* Sticky Navbar */}
       <header className="lp-nav">
         <div className="lp-nav-inner">
-          <Link href="/presentazione" className="lp-brand" style={{ alignItems: 'center' }}>
-            <img
-              src="/icons/icon.svg"
-              alt="MicroBoard"
-              width={30}
-              height={30}
-              style={{ borderRadius: 7, flexShrink: 0 }}
-            />
+          <Link href="/presentazione" className="lp-brand">
             <span className="lp-logo">
               Micro<span className="lp-logo-grad">Board</span>
             </span>
@@ -803,13 +796,6 @@ export default function PresentazionePage() {
       <footer className="lp-footer">
         <div className="lp-footer-inner">
           <div className="lp-footer-brand">
-            <img
-              src="/icons/icon.svg"
-              alt="MicroBoard"
-              width={22}
-              height={22}
-              style={{ borderRadius: 5, flexShrink: 0 }}
-            />
             <span>MicroBoard</span>
             <span style={{ color: '#94a3b8', fontWeight: 400 }}>·</span>
             <span style={{ color: '#64748b', fontWeight: 500 }}>
