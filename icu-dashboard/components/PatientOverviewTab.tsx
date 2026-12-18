@@ -671,6 +671,16 @@ export const PatientOverviewTab = ({
                       {a.stopReason ? ` · ${a.stopReason}` : ''}
                     </span>
                   </div>
+                  <div className="abx-card-actions">
+                    <button
+                      type="button"
+                      className="btn-icon danger"
+                      onClick={() => { if (confirm(`Eliminare ${a.drug} dallo storico?`)) onDeleteAntibiotic(a.id); }}
+                      title="Elimina dallo storico"
+                    >
+                      <Trash2 size={12} />
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>
