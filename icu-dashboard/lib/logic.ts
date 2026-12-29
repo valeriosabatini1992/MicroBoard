@@ -19,12 +19,18 @@ export const fmtDMY = (s: string) => {
   return d.toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit', year: '2-digit' });
 };
 export const daysSince = (s: string) => Math.max(0, Math.round((new Date(todayISO + 'T12:00:00').getTime() - new Date(s + 'T12:00:00').getTime()) / 864e5));
+/** Giorno clinico di degenza/terapia/presidio (G1 il giorno di ingresso/inizio) */
+export const icuDay = (s: string) => daysSince(s) + 1;
+/** Ordinamento sicuro per ID letto (supporta anche '9bis') */
+export const compareBeds = (a: string | number, b: string | number) =>
+  String(a).localeCompare(String(b), 'it', { numeric: true, sensitivity: 'base' });
 
 export const isPendingCulture = (s: Sample) => s.result === 'pending' && (s.test === 'Colturale' || !s.test || s.test.toLowerCase().includes('coltur'));
 
-export const LABEL: Record<string, string> = { sig: '🔴 Infezione', col: '🟡 Colonizzazione', con: '⚪ Contaminante' };
-export const SHORT: Record<string, string> = { sig: '🔴 Infezione', col: '🟡 Colonizzazione', con: '⚪ Contaminante' };
-export const BEDS = 12;
+export const LABEL: Record<string, string> = { sig: 'Infezione', col: 'Colonizzazione', con: 'Contaminante' };
+export const SHORT: Record<string, string> = { sig: 'Infezione', col: 'Colonizzazione', con: 'Contaminante' };
+export const BEDS = 17;
+export const WARD_BED_CAPACITY_NOTE = 'Le stanze 16 e 18 sono normalmente singole (17 posti standard); raramente possono essere doppie accogliendo anche i letti 15 e 17.';
 export const SITES = ['Sangue', 'Liquor', 'Liquido pleurico', 'Aspirato tracheale', 'BAL', 'Urine', 'Tampone rettale', 'Tampone nasale', 'Siero', 'Feci', 'Ferita o altro'];
 export const TESTS = ['Colturale', 'PCR/biologia molecolare', 'Sierologia', 'Antigene', 'Tossina'];
 export const MDROS = ['', 'MRSA', 'VRE', 'ESBL', 'CRE', 'Acinetobacter CR', 'Pseudomonas CR', 'Candida auris'];

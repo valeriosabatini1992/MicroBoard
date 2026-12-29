@@ -728,7 +728,7 @@ export function getDemoNarrative(p: Patient, _abx: AntibioticTherapy[]): DemoNar
         situation: `Uomo ${p.age}a, ${los}ª giornata di TI per shock settico da colangite acuta post-ERCP, in progressivo svezzamento dalle amine.`,
         background: `Drenaggio biliare eseguito all'ingresso con buona decompressione; emocolture da VP e CVC positive per E. coli ESBL con escalation mirata.${lastRad ? ` Ultimo imaging: ${lastRad.summary}` : ''}`,
         assessment: `Neuro: sedazione leggera, risvegliabile. Resp: in ${p.airway || 'IOT'} con buoni scambi. Emo: noradrenalina in scalaggio a basse dosi. Renale: diuresi ripresa validamente. Infettivo: apiretico da 24h, ${pcrTrend}.`,
-        recommendation: `☐ Completare svezzamento da noradrenalina e valutare estubazione\n☐ Controllo indici di colestasi e funzionalità epatica domani mattina\n📅 ${addDays(todayISO, 1).split('-').reverse().map((v, i) => (i === 2 ? v.slice(-2) : v)).join('/')} 10:00 Ecografia vie biliari di controllo\nSe ripresa ipotensione o ittero in rialzo: rivalutare pervietà stent biliare`,
+        recommendation: `☐ Completare svezzamento da noradrenalina e valutare estubazione\n☐ Controllo indici di colestasi e funzionalità epatica il ${addDays(todayISO, 1).split('-').reverse().map((v, i) => (i === 2 ? v.slice(-2) : v)).join('/')} mattina\n📅 ${addDays(todayISO, 1).split('-').reverse().map((v, i) => (i === 2 ? v.slice(-2) : v)).join('/')} 10:00 Ecografia vie biliari di controllo\nSe ripresa ipotensione o ittero in rialzo: rivalutare pervietà stent biliare`,
         updatedAt: `${todayISO} 08:00`,
       },
     };

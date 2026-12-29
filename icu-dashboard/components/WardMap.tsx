@@ -256,112 +256,61 @@ export const WardMap = () => {
             const sapsInfo = p?.saps2 != null ? ` · SAPS II: ${p.saps2}` : '';
 
             if (!p) {
+              const optDouble = b.id === '16' ? 'Singola · opt. 15' : b.id === '18' ? 'Singola · opt. 17' : null;
               return (
                 <g
                   key={b.id}
                   className={`wm-bed free ${isClicked ? 'clicked' : ''} ${isDimmed ? 'dimmed' : ''}`}
                   role="button"
                   tabIndex={0}
-                  aria-label={`Letto ${b.label} - Clicca per assegnare`}
+                  aria-label={`Letto ${b.label} libero${optDouble ? ` (${optDouble})` : ''} - Clicca per assegnare`}
                   onClick={() => handleBedClick(b.id)}
                   onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') handleBedClick(b.id); }}
                 >
-                  <title>{`Letto ${b.label} (Clicca per assegnare paziente)`}</title>
+                  <title>{`Letto ${b.label} libero${optDouble ? ` · ${optDouble}` : ''} (Clicca per assegnare paziente)`}</title>
                   
-                  {/* Base Bed Card - Straight 90° corners */}
-                  <rect 
-                    className="wm-shape free-shape" 
-                    x={b.x} 
-                    y={b.y} 
-                    width={b.w} 
-                    height={b.h} 
+                  <rect
+                    className="wm-shape free-shape"
+                    x={b.x}
+                    y={b.y}
+                    width={b.w}
+                    height={b.h}
+                    rx={4}
                   />
                   
-                  {/* Bed Number */}
-                  <text 
-                    className={isOpen ? "wm-no-open" : "wm-no"} 
-                    x={isOpen ? b.x + 8 : nx} 
-                    y={isOpen ? b.y + b.h / 2 + 5.5 : ny}
+                  <text
+                    className="wm-no free-no"
+                    x={nx}
+                    y={ny}
                   >
                     {b.label}
                   </text>
+                  {optDouble && (
+                    <text
+                      className="wm-opt-note"
+                      x={b.x + 8}
+                      y={b.y + b.h - 10}
+                    >
+                      {optDouble}
+                    </text>
+                  )}
                 </g>
               );
             }
 
-            // Open-space beds (10-13, h ≈ 41)
-            if (isOpen) {
-              const textStartX = b.x + 34 + (isoCfg ? 27 : 0);
-              const availableTextWidth = b.x + b.w - textStartX - 8;
-              const maxChars = Math.max(8, Math.floor(availableTextWidth / 7.2));
-              const wrapped = wrapDiagnosis(diagnosis, maxChars, 1);
+            // Determine acuity for subtle critical indicator
+            const isInstabile = p.sbar?.severity === 'instabile';
 
-              return (
-                <g
-                  key={b.id}
-                  className={`wm-bed occupied ${selected ? 'selected' : ''} ${isClicked ? 'clicked' : ''} ${isDimmed ? 'dimmed' : ''} ${isHighlighted ? 'highlighted' : ''}`}
-                  role="button"
-                  tabIndex={0}
-                  aria-label={`Letto ${b.label}, ${diagnosis}${isoType ? ` - Isolamento ${isoType}` : ''}`}
-                  onClick={() => handleBedClick(b.id, p.id)}
-                  onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') handleBedClick(b.id, p.id); }}
-                >
-                  <title>{`Letto ${b.label} · ${diagnosis}${sapsInfo}${devInfo}${isoType ? ` · Isolamento ${isoType}` : ''} (Clicca per dettagli)`}</title>
-                  
-                  {/* Base Bed Card - Straight 90° corners */}
-                  <rect 
-                    className="wm-shape" 
-                    x={b.x} 
-                    y={b.y} 
-                    width={b.w} 
-                    height={b.h} 
-                  />
-
-                  {/* Selection Stripe */}
-                  {selected && (
-                    <rect x={b.x} y={b.y} width="5" height={b.h} fill="var(--pend)" />
-                  )}
-                  
-                  {/* Bed Number */}
-                  <text className="wm-no-open" x={b.x + 8} y={b.y + b.h / 2 + 5.5}>{b.label}</text>
-
-                  {/* Isolation Symbol Badge - Stable & fixed without transform */}
-                  {isoCfg && (
-                    <g transform={`translate(${b.x + 32}, ${b.y + (b.h - 22) / 2})`}>
-                      <rect width="22" height="22" fill={isoCfg.bg} stroke={isoCfg.border} strokeWidth="1.3" />
-                      <g transform="translate(3, 3)">
-                        {renderIsoIcon(isoCfg.id, 16, isoCfg.color)}
-                      </g>
-                    </g>
-                  )}
-
-                  {/* Patient Diagnosis strictly clipped */}
-                  <g clipPath={`url(#clip-bed-${b.id})`}>
-                    {wrapped.map((line, i) => (
-                      <text 
-                        key={i} 
-                        x={textStartX} 
-                        y={b.y + b.h / 2 + 4} 
-                        className="wm-dx-text"
-                      >
-                        {line}
-                      </text>
-                    ))}
-                  </g>
-                </g>
-              );
-            }
-
-            // Standard single rooms (1-9, 9bis, 14, 16, 18)
+            // Unified layout for ALL occupied beds (single rooms & open-space 10-13)
             const badgeX = b.x + b.w - 29;
-            const badgeY = b.y + 8;
-            const textMarginX = b.x + 8;
-            const maxLineWidth = b.w - 18;
-            const maxCharsPerLine = Math.max(9, Math.floor(maxLineWidth / 7.2));
-            const maxLines = b.h > 100 ? 4 : b.h > 80 ? 3 : 2;
+            const badgeY = b.y + 6;
+            const textMarginX = b.x + 10;
+            const maxLineWidth = b.w - 20;
+            const maxCharsPerLine = Math.max(12, Math.floor(maxLineWidth / 6.9));
+            const maxLines = isOpen ? 2 : 3;
             const wrapped = wrapDiagnosis(diagnosis, maxCharsPerLine, maxLines);
-            const startTextY = b.y + 38;
-            const lineHeight = 13.5;
+            const startTextY = isOpen ? b.y + 42 : b.y + 43;
+            const lineHeight = 14;
 
             return (
               <g
@@ -375,14 +324,17 @@ export const WardMap = () => {
               >
                 <title>{`Letto ${b.label} · ${diagnosis}${sapsInfo}${devInfo}${isoType ? ` · Isolamento ${isoType}` : ''} (Clicca per dettagli)`}</title>
                 
-                {/* Base Bed Card - Straight 90° corners */}
-                <rect 
-                  className="wm-shape" 
-                  x={b.x} 
-                  y={b.y} 
-                  width={b.w} 
-                  height={b.h} 
+                <rect
+                  className={`wm-shape ${isInstabile ? 'instabile-shape' : ''}`}
+                  x={b.x}
+                  y={b.y}
+                  width={b.w}
+                  height={b.h}
+                  rx={4}
                 />
+                {isInstabile && !isoCfg && (
+                  <circle cx={b.x + b.w - 12} cy={b.y + 14} r={3.8} fill="#dc2626" />
+                )}
 
                 {/* Selection Stripe */}
                 {selected && (
@@ -419,18 +371,18 @@ export const WardMap = () => {
             );
           })}
 
-          {/* Structural Walls & Architectural Partitions - Straight lines */}
-          <g stroke="#94A3B8" strokeWidth={1.2} strokeDasharray="5 4" fill="none" pointerEvents="none">
+          {/* Structural Walls & Architectural Partitions — clear visual hierarchy */}
+          <g stroke="#94A3B8" strokeWidth={1.0} strokeDasharray="4 4" opacity={0.85} fill="none" pointerEvents="none">
             {layout.structure.virtualLines.map((l, i) => (
               <line key={i} x1={l.x1} y1={l.y1} x2={l.x2} y2={l.y2} />
             ))}
           </g>
-          <g fill="none" stroke="#334155" strokeLinecap="square" strokeLinejoin="miter" pointerEvents="none">
+          <g fill="none" strokeLinecap="butt" strokeLinejoin="miter" pointerEvents="none">
             {layout.structure.rects.map((r, i) => (
-              <rect key={i} x={r.x} y={r.y} width={r.w} height={r.h} strokeWidth={2.4} />
+              <rect key={i} x={r.x} y={r.y} width={r.w} height={r.h} stroke="#1E293B" strokeWidth={2.6} />
             ))}
             {layout.structure.lines.map((l, i) => (
-              <line key={i} x1={l.x1} y1={l.y1} x2={l.x2} y2={l.y2} strokeWidth={l.width >= 2 ? 2.2 : 1.6} />
+              <line key={i} x1={l.x1} y1={l.y1} x2={l.x2} y2={l.y2} stroke="#475569" strokeWidth={1.5} />
             ))}
           </g>
         </svg>
@@ -473,7 +425,12 @@ export const WardMap = () => {
                   {renderIsoIcon(key, 15, cfg.color)}
                 </span>
                 <span className="ward-legend-text" style={{ color: cfg.color }}>{cfg.label}</span>
-                {count > 0 && <span className="ward-count-chip" style={{ background: cfg.bg, color: cfg.color }}>{count}</span>}
+                <span
+                  className="ward-count-chip"
+                  style={count > 0 ? { background: cfg.bg, color: cfg.color } : { background: '#f1f5f9', color: '#64748b' }}
+                >
+                  {count}
+                </span>
               </button>
             );
           })}
@@ -482,12 +439,38 @@ export const WardMap = () => {
         {/* Quick Stats Summary */}
         <div className="ward-quick-stats">
           <div className="ward-stat-row">
-            <span className="ward-stat-label">Letti occupati:</span>
+            <span className="ward-stat-label">Occupazione</span>
             <span className="ward-stat-val"><b>{occupiedCount}</b> / {totalBeds}</span>
           </div>
-          <div className="ward-stat-row">
-            <span className="ward-stat-label">In isolamento:</span>
+          <div className="ward-occ-bar" aria-hidden="true">
+            <div
+              className="ward-occ-fill"
+              style={{ width: `${totalBeds > 0 ? Math.round((occupiedCount / totalBeds) * 100) : 0}%` }}
+            />
+          </div>
+          <div className="ward-stat-row" style={{ marginTop: 6 }}>
+            <span className="ward-stat-label">In isolamento</span>
             <span className="ward-stat-val"><b>{isoCount}</b></span>
+          </div>
+        </div>
+
+        {/* Free Beds Quick Access */}
+        <div className="ward-free-section">
+          <div className="ward-legend-title" style={{ marginBottom: 6 }}>Letti liberi ({totalBeds - occupiedCount})</div>
+          <div className="ward-free-chips">
+            {layout.beds
+              .filter(b => !db.patients.some(p => String(p.bed) === b.id))
+              .map(b => (
+                <button
+                  key={b.id}
+                  type="button"
+                  className="ward-free-chip"
+                  onClick={() => handleBedClick(b.id)}
+                  title={`Assegna paziente al letto ${b.label}`}
+                >
+                  L{b.label}
+                </button>
+              ))}
           </div>
         </div>
       </aside>

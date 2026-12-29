@@ -1,11 +1,11 @@
 'use client';
 import React, { useEffect, useMemo, useState } from 'react';
-import { Pencil, Trash2, Plus, Check, X, Pill, History, CalendarClock, RotateCcw, Calendar, LogIn, Microscope, Scan, ShieldAlert, Flag, Thermometer, Wind, Scissors, Droplets, HeartPulse } from 'lucide-react';
+import { Pencil, Trash2, Plus, Check, X, Pill, History, CalendarClock, RotateCcw, Calendar, LogIn, Microscope, Scan, ShieldAlert, Flag, Thermometer, Wind, Scissors, Droplets, HeartPulse, Mic, MicOff, Sparkles } from 'lucide-react';
 import { Patient, Sample, AntibioticTherapy, PatientDevice, HandoverSbar, ManualEventIcon } from '@/lib/types';
-import { fmtDMY, daysSince, todayISO, CLASSIC_DEVICES } from '@/lib/logic';
-import { simulateEga, simulateLabs, getDemoNarrative } from '@/lib/lisSim';
+import { fmtDMY, daysSince, icuDay, todayISO, CLASSIC_DEVICES } from '@/lib/logic';
+import { simulateEga, simulateLabs, simulateRadiology, getDemoNarrative } from '@/lib/lisSim';
 import { buildPatientTimeline, TimelineCategory } from '@/lib/timeline';
-import { parseRecommendation, isoToDmyShort } from '@/lib/recParser';
+import { parseRecommendation, isoToDmyShort, toggleTodoInRecommendation, toggleScheduledInRecommendation } from '@/lib/recParser';
 
 type JumpTabKey = 'lab' | 'ega' | 'infect' | 'micro' | 'rad';
 
@@ -144,22 +144,51 @@ export const PatientOverviewTab = ({
   const [evDate, setEvDate] = useState(todayISO);
   const [evIcon, setEvIcon] = useState<ManualEventIcon>('flag');
   const [editingEvId, setEditingEvId] = useState<string | null>(null);
+  const [onlyTodayTimeline, setOnlyTodayTimeline] = useState(false);
   const [editEvDate, setEditEvDate] = useState('');
   const [editEvTitle, setEditEvTitle] = useState('');
   const [editEvDetail, setEditEvDetail] = useState('');
   const [editEvIcon, setEditEvIcon] = useState<ManualEventIcon>('flag');
+  const [confirmDelAbxId, setConfirmDelAbxId] = useState<string | null>(null);
+  const [confirmDelDevId, setConfirmDelDevId] = useState<string | null>(null);
+  const [sbarAutoPreview, setSbarAutoPreview] = useState<HandoverSbar | null>(null);
+  const [unchangedSavedAt, setUnchangedSavedAt] = useState<string | null>(null);
+  const [listeningField, setListeningField] = useState<keyof HandoverSbar | null>(null);
+  const speechRef = React.useRef<any>(null);
+  const draftKey = `microboard_sbar_draft_${patient.id}`;
 
-  // Sync drafts when switching patient
+  // Sync drafts when switching patient (preserving unsaved SBAR drafts in sessionStorage)
   useEffect(() => {
     setPmhxDraft(effectivePmhx);
     setHpiDraft(effectiveHpi);
-    setSbarDraft(effectiveSbar);
+    try {
+      const savedDraft = sessionStorage.getItem(`microboard_sbar_draft_${patient.id}`);
+      if (savedDraft) {
+        setSbarDraft(JSON.parse(savedDraft));
+        setEditingSbar(true);
+      } else {
+        setSbarDraft(effectiveSbar);
+        setEditingSbar(false);
+      }
+    } catch {
+      setSbarDraft(effectiveSbar);
+      setEditingSbar(false);
+    }
     setEditingHx(false);
-    setEditingSbar(false);
     setShowAddDev(false);
     setShowAddEv(false);
     setEditingEvId(null);
+    setConfirmDelAbxId(null);
+    setConfirmDelDevId(null);
   }, [patient.id, effectivePmhx, effectiveHpi, effectiveSbar]);
+
+  // Autosave SBAR draft while editing
+  useEffect(() => {
+    if (!editingSbar) return;
+    try {
+      sessionStorage.setItem(draftKey, JSON.stringify(sbarDraft));
+    } catch {}
+  }, [editingSbar, sbarDraft, draftKey]);
 
   const activeAbx = useMemo(
     () => antibiotics.filter(a => a.status === 'active').sort((a, b) => b.startDate.localeCompare(a.startDate)),
@@ -222,6 +251,7 @@ export const PatientOverviewTab = ({
         updatedAt: new Date().toISOString().slice(0, 16).replace('T', ' '),
       },
     });
+    try { sessionStorage.removeItem(draftKey); } catch {}
     setEditingSbar(false);
   };
 
@@ -229,6 +259,113 @@ export const PatientOverviewTab = ({
     const next: HandoverSbar = { ...effectiveSbar, severity: sev, updatedAt: new Date().toISOString().slice(0, 16).replace('T', ' ') };
     setSbarDraft(prev => ({ ...prev, severity: sev }));
     onUpdatePatient(patient.id, { sbar: next });
+  };
+
+  const handleMarkUnchanged = () => {
+    const stamp = new Date().toISOString().slice(0, 16).replace('T', ' ');
+    onUpdatePatient(patient.id, {
+      sbar: { ...effectiveSbar, updatedAt: stamp },
+    });
+    setUnchangedSavedAt(stamp.slice(11));
+    setTimeout(() => setUnchangedSavedAt(null), 3500);
+  };
+
+  const handleGenerateSbarPreview = () => {
+    const day = icuDay(patient.admitted);
+    const abxTxt = activeAbx.length > 0
+      ? activeAbx.map(a => `${a.drug} (G${icuDay(a.startDate)})`).join(', ')
+      : 'nessuna terapia antibiotica attiva';
+    const respTxt = lastEga
+      ? `P/F ${lastEga.pf} (FiO2 ${lastEga.fio2}%), Lac ${lastEga.lac.toFixed(1)}, pH ${lastEga.ph.toFixed(2)}`
+      : 'EGA non disponibile';
+    const labBits = [
+      pcr !== undefined ? `PCR ${pcr}` : null,
+      wbc !== undefined ? `WBC ${wbc}` : null,
+      hb !== undefined ? `Hb ${hb}` : null,
+      crea !== undefined ? `Crea ${crea}` : null,
+    ].filter(Boolean).join(', ');
+    const recentPos = samples
+      .filter(s => s.result === 'pos' && s.org)
+      .slice(0, 2)
+      .map(s => `${s.org} (${s.site})`)
+      .join('; ');
+    const recentRad = simulateRadiology(patient)
+      .filter(r => r.status === 'refertato')
+      .slice(0, 2)
+      .map(r => `${r.exam} (${fmtDMY(r.date).slice(0, 5)}): ${r.summary}`)
+      .join('; ');
+    const generated: HandoverSbar = {
+      ...effectiveSbar,
+      situation: `Letto ${patient.bed} (${patient.code}), ${patient.age}${patient.sex}, G${day} di TI${patient.airway ? ` (${patient.airway})` : ''}. ${patient.summary || patient.dx || ''}`.trim(),
+      background: [
+        patient.dx || patient.summary,
+        recentPos ? `Microbiologia: ${recentPos}` : '',
+        recentRad ? `Imaging recente: ${recentRad}` : '',
+      ].filter(Boolean).join('. '),
+      assessment: `Resp/EGA: ${respTxt}.${labBits ? ` Lab: ${labBits}.` : ''} Terapia: ${abxTxt}.`,
+      recommendation: effectiveSbar.recommendation || '☐ Rivalutare bilancio e scambi gassosi al prossimo controllo.',
+      updatedAt: new Date().toISOString().slice(0, 16).replace('T', ' '),
+    };
+    setSbarAutoPreview(generated);
+  };
+
+  const handleApplySbarPreview = () => {
+    if (!sbarAutoPreview) return;
+    onUpdatePatient(patient.id, { sbar: sbarAutoPreview });
+    setSbarDraft(sbarAutoPreview);
+    try { sessionStorage.removeItem(draftKey); } catch {}
+    setSbarAutoPreview(null);
+    setEditingSbar(false);
+  };
+
+  const handleToggleRecTodo = (todoText: string) => {
+    const nextRec = toggleTodoInRecommendation(effectiveSbar.recommendation || '', todoText);
+    const stamp = new Date().toISOString().slice(0, 16).replace('T', ' ');
+    onUpdatePatient(patient.id, {
+      sbar: { ...effectiveSbar, recommendation: nextRec, updatedAt: stamp },
+    });
+  };
+
+  const handleToggleRecScheduled = (dateLabel: string, text: string) => {
+    const nextRec = toggleScheduledInRecommendation(effectiveSbar.recommendation || '', dateLabel, text);
+    const stamp = new Date().toISOString().slice(0, 16).replace('T', ' ');
+    onUpdatePatient(patient.id, {
+      sbar: { ...effectiveSbar, recommendation: nextRec, updatedAt: stamp },
+    });
+  };
+
+  const handleToggleDictation = (field: 'situation' | 'background' | 'assessment' | 'recommendation') => {
+    if (listeningField === field && speechRef.current) {
+      speechRef.current.stop();
+      setListeningField(null);
+      return;
+    }
+    const SR = (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    if (!SR) {
+      alert('Dettatura vocale non supportata da questo browser.');
+      return;
+    }
+    if (speechRef.current) {
+      try { speechRef.current.stop(); } catch {}
+    }
+    const rec = new SR();
+    rec.lang = 'it-IT';
+    rec.interimResults = false;
+    rec.continuous = false;
+    rec.onresult = (event: any) => {
+      const text = event.results?.[0]?.[0]?.transcript?.trim();
+      if (text) {
+        setSbarDraft(prev => {
+          const cur = (prev[field] || '').trim();
+          return { ...prev, [field]: cur ? `${cur} ${text}` : text };
+        });
+      }
+    };
+    rec.onerror = () => setListeningField(null);
+    rec.onend = () => setListeningField(null);
+    speechRef.current = rec;
+    setListeningField(field);
+    rec.start();
   };
 
   const handleAddDeviceSubmit = () => {
@@ -378,20 +515,60 @@ export const PatientOverviewTab = ({
               </div>
             </div>
             {!editingSbar ? (
-              <button type="button" className="ov-action-btn" onClick={() => setEditingSbar(true)}>
-                <Pencil size={11} /> Modifica SBAR
-              </button>
+              <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', alignItems: 'center' }}>
+                <button
+                  type="button"
+                  className="ov-action-btn"
+                  onClick={handleMarkUnchanged}
+                  title="Conferma che il quadro è invariato rispetto a ieri (aggiorna ora consegna)"
+                >
+                  <Check size={11} /> {unchangedSavedAt ? `Confermato ${unchangedSavedAt}` : 'Invariato da ieri'}
+                </button>
+                <button
+                  type="button"
+                  className="ov-action-btn"
+                  onClick={handleGenerateSbarPreview}
+                  title="Genera un'anteprima automatica dai dati clinici (chiede conferma prima di sovrascrivere)"
+                >
+                  <Sparkles size={11} /> Bozza auto
+                </button>
+                <button type="button" className="ov-action-btn" onClick={() => setEditingSbar(true)}>
+                  <Pencil size={11} /> Modifica
+                </button>
+              </div>
             ) : (
               <div style={{ display: 'flex', gap: 4 }}>
                 <button type="button" className="ov-action-btn primary" onClick={saveSbar}>
                   <Check size={11} /> Salva
                 </button>
-                <button type="button" className="ov-action-btn" onClick={() => { setSbarDraft(effectiveSbar); setEditingSbar(false); }}>
+                <button type="button" className="ov-action-btn" onClick={() => { setSbarDraft(effectiveSbar); try { sessionStorage.removeItem(draftKey); } catch {} setEditingSbar(false); }}>
                   <X size={11} />
                 </button>
               </div>
             )}
           </div>
+
+          {sbarAutoPreview && (
+            <div className="sbar-preview-box" role="region" aria-label="Anteprima bozza SBAR automatica">
+              <div className="sbar-preview-head">
+                <strong>Anteprima bozza SBAR (non ancora salvata)</strong>
+                <div style={{ display: 'flex', gap: 6 }}>
+                  <button type="button" className="ov-action-btn primary" onClick={handleApplySbarPreview}>
+                    <Check size={11} /> Conferma e sostituisci
+                  </button>
+                  <button type="button" className="ov-action-btn" onClick={() => setSbarAutoPreview(null)}>
+                    Annulla
+                  </button>
+                </div>
+              </div>
+              <div className="sbar-preview-grid">
+                <div><span>S:</span> {sbarAutoPreview.situation}</div>
+                <div><span>B:</span> {sbarAutoPreview.background}</div>
+                <div><span>A:</span> {sbarAutoPreview.assessment}</div>
+                <div><span>R:</span> {sbarAutoPreview.recommendation}</div>
+              </div>
+            </div>
+          )}
 
           <div className="sbar-grid">
             {([
@@ -415,8 +592,16 @@ export const PatientOverviewTab = ({
                           {todos.length > 0 && (
                             <ul className="sbar-todo-list">
                               {todos.map((item, i) => (
-                                <li key={`t-${i}`} className="sbar-check-line">
-                                  <span className="sbar-check-box">{item.checked ? '☑' : '☐'}</span>
+                                <li key={`t-${i}`} className={`sbar-check-line ${item.checked ? 'is-done' : ''}`}>
+                                  <button
+                                    type="button"
+                                    className="sbar-check-btn"
+                                    onClick={() => handleToggleRecTodo(item.text)}
+                                    title={item.checked ? 'Segna da fare' : 'Segna completato'}
+                                    aria-label={`${item.checked ? 'Riapri' : 'Completa'}: ${item.text}`}
+                                  >
+                                    {item.checked ? '☑' : '☐'}
+                                  </button>
                                   <span>{item.text}</span>
                                 </li>
                               ))}
@@ -425,7 +610,16 @@ export const PatientOverviewTab = ({
                           {scheds.length > 0 && (
                             <div className="sbar-sched-list">
                               {scheds.map((item, i) => (
-                                <div key={`s-${i}`} className="sbar-sched-line">
+                                <div key={`s-${i}`} className={`sbar-sched-line ${item.checked ? 'is-done' : ''}`}>
+                                  <button
+                                    type="button"
+                                    className="sbar-check-btn"
+                                    onClick={() => handleToggleRecScheduled(item.dateLabel, item.text)}
+                                    title={item.checked ? 'Segna da fare' : 'Segna eseguito'}
+                                    aria-label={`${item.checked ? 'Riapri' : 'Completa'}: ${item.text}`}
+                                  >
+                                    {item.checked ? '☑' : '☐'}
+                                  </button>
                                   <span className="sbar-sched-pill">
                                     <Calendar size={10} /> {item.dateLabel}{item.time ? ` ${item.time}` : ''}
                                   </span>
@@ -450,13 +644,24 @@ export const PatientOverviewTab = ({
                     )
                   ) : (
                     <>
-                      <textarea
-                        ref={key === 'recommendation' ? recTextareaRef : undefined}
-                        rows={key === 'recommendation' ? 4 : 2}
-                        value={sbarDraft[key] || ''}
-                        onChange={e => setSbarDraft(prev => ({ ...prev, [key]: e.target.value }))}
-                        placeholder={placeholder}
-                      />
+                      <div className="sbar-ta-wrap">
+                        <textarea
+                          ref={key === 'recommendation' ? recTextareaRef : undefined}
+                          rows={key === 'recommendation' ? 4 : 2}
+                          value={sbarDraft[key] || ''}
+                          onChange={e => setSbarDraft(prev => ({ ...prev, [key]: e.target.value }))}
+                          placeholder={placeholder}
+                        />
+                        <button
+                          type="button"
+                          className={`sbar-mic-btn ${listeningField === key ? 'listening' : ''}`}
+                          onClick={() => handleToggleDictation(key)}
+                          title={listeningField === key ? 'Ferma dettatura' : 'Dettatura vocale (it-IT)'}
+                          aria-label={listeningField === key ? `Ferma dettatura ${title}` : `Detta ${title} a voce`}
+                        >
+                          {listeningField === key ? <MicOff size={13} /> : <Mic size={13} />}
+                        </button>
+                      </div>
                       {key === 'recommendation' && (
                         <>
                           <div className="sbar-rec-tools">
@@ -643,14 +848,34 @@ export const PatientOverviewTab = ({
                       >
                         <Pencil size={12} />
                       </button>
-                      <button
-                        type="button"
-                        className="btn-icon danger"
-                        onClick={() => { if (confirm(`Eliminare ${a.drug}?`)) onDeleteAntibiotic(a.id); }}
-                        title="Elimina"
-                      >
-                        <Trash2 size={12} />
-                      </button>
+                      {confirmDelAbxId === a.id ? (
+                        <span className="inline-confirm-chip">
+                          <button
+                            type="button"
+                            className="inline-confirm-yes"
+                            onClick={() => { onDeleteAntibiotic(a.id); setConfirmDelAbxId(null); }}
+                          >
+                            Elimina
+                          </button>
+                          <button
+                            type="button"
+                            className="inline-confirm-no"
+                            onClick={() => setConfirmDelAbxId(null)}
+                          >
+                            No
+                          </button>
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          className="btn-icon danger"
+                          onClick={() => setConfirmDelAbxId(a.id)}
+                          title="Elimina"
+                          aria-label={`Elimina ${a.drug}`}
+                        >
+                          <Trash2 size={12} />
+                        </button>
+                      )}
                     </div>
                   </div>
                 );
@@ -672,14 +897,34 @@ export const PatientOverviewTab = ({
                     </span>
                   </div>
                   <div className="abx-card-actions">
-                    <button
-                      type="button"
-                      className="btn-icon danger"
-                      onClick={() => { if (confirm(`Eliminare ${a.drug} dallo storico?`)) onDeleteAntibiotic(a.id); }}
-                      title="Elimina dallo storico"
-                    >
-                      <Trash2 size={12} />
-                    </button>
+                    {confirmDelAbxId === a.id ? (
+                      <span className="inline-confirm-chip">
+                        <button
+                          type="button"
+                          className="inline-confirm-yes"
+                          onClick={() => { onDeleteAntibiotic(a.id); setConfirmDelAbxId(null); }}
+                        >
+                          Elimina
+                        </button>
+                        <button
+                          type="button"
+                          className="inline-confirm-no"
+                          onClick={() => setConfirmDelAbxId(null)}
+                        >
+                          No
+                        </button>
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        className="btn-icon danger"
+                        onClick={() => setConfirmDelAbxId(a.id)}
+                        title="Elimina dallo storico"
+                        aria-label={`Elimina ${a.drug} dallo storico`}
+                      >
+                        <Trash2 size={12} />
+                      </button>
+                    )}
                   </div>
                 </div>
               ))}
@@ -699,14 +944,34 @@ export const PatientOverviewTab = ({
                 <span key={d.id} className="ov-dev-pill">
                   <strong>{d.type}</strong>
                   <span className="muted">{fmtDMY(d.insertionDate).slice(0, 5)} (G{daysSince(d.insertionDate) + 1})</span>
-                  <button
-                    type="button"
-                    className="ov-dev-x"
-                    onClick={() => { if (confirm(`Rimuovere ${d.type}?`)) onDeleteDevice(d.id); }}
-                    title="Rimuovi presidio"
-                  >
-                    ×
-                  </button>
+                  {confirmDelDevId === d.id ? (
+                    <span className="inline-confirm-chip">
+                      <button
+                        type="button"
+                        className="inline-confirm-yes"
+                        onClick={() => { onDeleteDevice(d.id); setConfirmDelDevId(null); }}
+                      >
+                        OK
+                      </button>
+                      <button
+                        type="button"
+                        className="inline-confirm-no"
+                        onClick={() => setConfirmDelDevId(null)}
+                      >
+                        No
+                      </button>
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      className="ov-dev-x"
+                      onClick={() => setConfirmDelDevId(d.id)}
+                      title="Rimuovi presidio"
+                      aria-label={`Rimuovi presidio ${d.type}`}
+                    >
+                      ×
+                    </button>
+                  )}
                 </span>
               ))}
               {activeDevices.length === 0 && <span className="muted" style={{ fontSize: '11.5px' }}>Nessun presidio registrato.</span>}
@@ -728,9 +993,17 @@ export const PatientOverviewTab = ({
         <section className="ov-card">
           <div className="ov-card-head">
             <h3 style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-              <CalendarClock size={13} color="#475569" /> Timeline eventi rilevanti ({timeline.length})
+              <CalendarClock size={13} color="#475569" /> Timeline eventi rilevanti ({onlyTodayTimeline ? timeline.filter(ev => ev.date === todayISO).length : timeline.length})
             </h3>
-            <div style={{ display: 'flex', gap: 5 }}>
+            <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                className={`ov-action-btn ${onlyTodayTimeline ? 'primary' : ''}`}
+                onClick={() => setOnlyTodayTimeline(v => !v)}
+                title="Filtra solo gli eventi registrati oggi"
+              >
+                Solo oggi
+              </button>
               {hiddenCount > 0 && (
                 <button type="button" className="ov-action-btn" onClick={handleRestoreHiddenEvents} title="Ripristina eventi nascosti">
                   <RotateCcw size={11} /> Ripristina ({hiddenCount})
@@ -788,7 +1061,7 @@ export const PatientOverviewTab = ({
           )}
 
           <div className="tl-list">
-            {timeline.slice(0, 16).map(ev => {
+            {(onlyTodayTimeline ? timeline.filter(ev => ev.date === todayISO) : timeline).slice(0, 16).map(ev => {
               const isEditing = editingEvId === ev.id;
               if (isEditing) {
                 return (

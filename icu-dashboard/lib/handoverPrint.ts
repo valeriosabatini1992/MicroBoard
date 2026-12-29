@@ -55,7 +55,7 @@ function renderPatientSheet(p: Patient, db: DB, opts: HandoverPrintOptions): str
   };
 
   const timeline = opts.includeTimeline
-    ? buildPatientTimeline(p, samples, abx).slice(0, opts.bedsPerPage === 2 ? 7 : 5)
+    ? buildPatientTimeline(p, samples, abx, devices).slice(0, opts.bedsPerPage === 2 ? 7 : 5)
     : [];
 
   const catColor: Record<string, string> = {
@@ -73,7 +73,7 @@ function renderPatientSheet(p: Patient, db: DB, opts: HandoverPrintOptions): str
 
   const kpis: { k: string; v: string; alert?: boolean }[] = [];
   if (lastEga) {
-    kpis.push({ k: `P/F (${lastEga.fio2}%)`, v: String(lastEga.pf), alert: lastEga.pf < 200 });
+    kpis.push({ k: `P/F (${lastEga.fio2}%)`, v: String(lastEga.pf), alert: lastEga.pf < 150 });
     kpis.push({ k: 'Lac', v: lastEga.lac.toFixed(1), alert: lastEga.lac > 2.0 });
     kpis.push({ k: 'pH', v: lastEga.ph.toFixed(2), alert: lastEga.ph < 7.30 || lastEga.ph > 7.50 });
   }
@@ -435,20 +435,4 @@ export function buildHandoverPrintHtml(patients: Patient[], db: DB, opts: Handov
     .join('')}
 </body>
 </html>`;
-}
-
-export function openHandoverPrintPreview(patients: Patient[], db: DB, opts: HandoverPrintOptions): boolean {
-  const html = buildHandoverPrintHtml(patients, db, opts);
-  const win = window.open('', '_blank');
-  if (!win) {
-    // Fallback se il popup è bloccato: apre come Blob URL
-    const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    window.open(url, '_blank');
-    return false;
-  }
-  win.document.open();
-  win.document.write(html);
-  win.document.close();
-  return true;
 }

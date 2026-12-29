@@ -1,294 +1,557 @@
 {
-  "version": 2,
-  "source": "Piantina.pdf (normalizzata: stanze singole 136x88, open space 136x52)",
+  "version": 4,
+  "source": "Piantina.pdf (estesa landscape: stanze singole 224x84, open space 224x68)",
   "units": "px SVG, origine in alto a sinistra",
   "viewBox": [
     0,
     0,
-    640,
-    824
+    1016,
+    848
   ],
-  "note": "Tutte le stanze singole (1-9, 9bis, 14, 16, 18) hanno identiche dimensioni (136x88). I letti 10-13 in open space hanno identiche dimensioni (136x52) con tramezzo parziale tra 12 e 11. Non esistono i letti 15 e 17.",
+  "note": "Tutte le stanze singole (1-9, 9bis, 14, 16, 18) hanno identiche dimensioni (224x84). I letti 10-13 in open space hanno identiche dimensioni (224x68) con tramezzo parziale netto tra 12 e 11. Le stanze 16 e 18 sono normalmente singole (17 posti standard), ma raramente possono essere doppie accogliendo anche i letti 15 e 17.",
   "structure": {
     "rects": [
-      { "x": 32, "y": 32, "w": 136, "h": 264 },
-      { "x": 168, "y": 32, "w": 272, "h": 88 },
-      { "x": 472, "y": 32, "w": 136, "h": 88 },
-      { "x": 472, "y": 152, "w": 136, "h": 352 },
-      { "x": 32, "y": 328, "w": 136, "h": 208 },
-      { "x": 32, "y": 536, "w": 136, "h": 264 }
+      {
+        "x": 32,
+        "y": 24,
+        "w": 224,
+        "h": 252
+      },
+      {
+        "x": 256,
+        "y": 24,
+        "w": 448,
+        "h": 84
+      },
+      {
+        "x": 760,
+        "y": 24,
+        "w": 224,
+        "h": 84
+      },
+      {
+        "x": 760,
+        "y": 132,
+        "w": 224,
+        "h": 336
+      },
+      {
+        "x": 32,
+        "y": 300,
+        "w": 224,
+        "h": 272
+      },
+      {
+        "x": 32,
+        "y": 572,
+        "w": 224,
+        "h": 252
+      }
     ],
     "lines": [
-      { "x1": 32, "y1": 120, "x2": 168, "y2": 120, "width": 1.6 },
-      { "x1": 32, "y1": 208, "x2": 168, "y2": 208, "width": 1.6 },
-      { "x1": 304, "y1": 32, "x2": 304, "y2": 120, "width": 1.6 },
-      { "x1": 472, "y1": 240, "x2": 608, "y2": 240, "width": 1.6 },
-      { "x1": 472, "y1": 328, "x2": 608, "y2": 328, "width": 1.6 },
-      { "x1": 472, "y1": 416, "x2": 608, "y2": 416, "width": 1.6 },
-      { "x1": 32, "y1": 432, "x2": 116, "y2": 432, "width": 2.0 },
-      { "x1": 32, "y1": 624, "x2": 168, "y2": 624, "width": 1.6 },
-      { "x1": 32, "y1": 712, "x2": 168, "y2": 712, "width": 1.6 }
+      {
+        "x1": 32,
+        "y1": 108,
+        "x2": 256,
+        "y2": 108,
+        "width": 1.5
+      },
+      {
+        "x1": 32,
+        "y1": 192,
+        "x2": 256,
+        "y2": 192,
+        "width": 1.5
+      },
+      {
+        "x1": 480,
+        "y1": 24,
+        "x2": 480,
+        "y2": 108,
+        "width": 1.5
+      },
+      {
+        "x1": 760,
+        "y1": 216,
+        "x2": 984,
+        "y2": 216,
+        "width": 1.5
+      },
+      {
+        "x1": 760,
+        "y1": 300,
+        "x2": 984,
+        "y2": 300,
+        "width": 1.5
+      },
+      {
+        "x1": 760,
+        "y1": 384,
+        "x2": 984,
+        "y2": 384,
+        "width": 1.5
+      },
+      {
+        "x1": 32,
+        "y1": 436,
+        "x2": 168,
+        "y2": 436,
+        "width": 1.6
+      },
+      {
+        "x1": 32,
+        "y1": 656,
+        "x2": 256,
+        "y2": 656,
+        "width": 1.5
+      },
+      {
+        "x1": 32,
+        "y1": 740,
+        "x2": 256,
+        "y2": 740,
+        "width": 1.5
+      }
     ],
     "virtualLines": [
-      { "x1": 32, "y1": 380, "x2": 168, "y2": 380 },
-      { "x1": 116, "y1": 432, "x2": 168, "y2": 432 },
-      { "x1": 32, "y1": 484, "x2": 168, "y2": 484 }
+      {
+        "x1": 32,
+        "y1": 368,
+        "x2": 256,
+        "y2": 368
+      },
+      {
+        "x1": 32,
+        "y1": 504,
+        "x2": 256,
+        "y2": 504
+      }
     ]
   },
   "beds": [
     {
-      "id": "1",
-      "label": "1",
+      "id": "3",
+      "label": "3",
       "x": 32,
-      "y": 208,
-      "w": 136,
-      "h": 88,
+      "y": 24,
+      "w": 224,
+      "h": 84,
       "zone": "sx-alto",
       "kind": "box",
       "anchors": {
-        "number": { "x": 42, "y": 230 },
-        "badges": { "x": 160, "y": 216, "align": "right" },
-        "center": { "x": 100, "y": 252 }
+        "number": {
+          "x": 42,
+          "y": 46
+        },
+        "badges": {
+          "x": 248,
+          "y": 31,
+          "align": "right"
+        },
+        "center": {
+          "x": 144,
+          "y": 66
+        }
       }
     },
     {
       "id": "2",
       "label": "2",
       "x": 32,
-      "y": 120,
-      "w": 136,
-      "h": 88,
+      "y": 108,
+      "w": 224,
+      "h": 84,
       "zone": "sx-alto",
       "kind": "box",
       "anchors": {
-        "number": { "x": 42, "y": 142 },
-        "badges": { "x": 160, "y": 128, "align": "right" },
-        "center": { "x": 100, "y": 164 }
+        "number": {
+          "x": 42,
+          "y": 130
+        },
+        "badges": {
+          "x": 248,
+          "y": 115,
+          "align": "right"
+        },
+        "center": {
+          "x": 144,
+          "y": 150
+        }
       }
     },
     {
-      "id": "3",
-      "label": "3",
+      "id": "1",
+      "label": "1",
       "x": 32,
-      "y": 32,
-      "w": 136,
-      "h": 88,
+      "y": 192,
+      "w": 224,
+      "h": 84,
       "zone": "sx-alto",
       "kind": "box",
       "anchors": {
-        "number": { "x": 42, "y": 54 },
-        "badges": { "x": 160, "y": 40, "align": "right" },
-        "center": { "x": 100, "y": 76 }
+        "number": {
+          "x": 42,
+          "y": 214
+        },
+        "badges": {
+          "x": 248,
+          "y": 199,
+          "align": "right"
+        },
+        "center": {
+          "x": 144,
+          "y": 234
+        }
       }
     },
     {
       "id": "4",
       "label": "4",
-      "x": 168,
-      "y": 32,
-      "w": 136,
-      "h": 88,
+      "x": 256,
+      "y": 24,
+      "w": 224,
+      "h": 84,
       "zone": "centro-alto",
       "kind": "box",
       "anchors": {
-        "number": { "x": 178, "y": 54 },
-        "badges": { "x": 296, "y": 40, "align": "right" },
-        "center": { "x": 236, "y": 76 }
+        "number": {
+          "x": 266,
+          "y": 46
+        },
+        "badges": {
+          "x": 472,
+          "y": 31,
+          "align": "right"
+        },
+        "center": {
+          "x": 368,
+          "y": 66
+        }
       }
     },
     {
       "id": "5",
       "label": "5",
-      "x": 304,
-      "y": 32,
-      "w": 136,
-      "h": 88,
+      "x": 480,
+      "y": 24,
+      "w": 224,
+      "h": 84,
       "zone": "centro-alto",
       "kind": "box",
       "anchors": {
-        "number": { "x": 314, "y": 54 },
-        "badges": { "x": 432, "y": 40, "align": "right" },
-        "center": { "x": 372, "y": 76 }
+        "number": {
+          "x": 490,
+          "y": 46
+        },
+        "badges": {
+          "x": 696,
+          "y": 31,
+          "align": "right"
+        },
+        "center": {
+          "x": 592,
+          "y": 66
+        }
       }
     },
     {
       "id": "9bis",
       "label": "9 bis",
-      "x": 472,
-      "y": 32,
-      "w": 136,
-      "h": 88,
+      "x": 760,
+      "y": 24,
+      "w": 224,
+      "h": 84,
       "zone": "dx-alto",
       "kind": "box",
       "anchors": {
-        "number": { "x": 482, "y": 54 },
-        "badges": { "x": 600, "y": 40, "align": "right" },
-        "center": { "x": 540, "y": 76 }
+        "number": {
+          "x": 770,
+          "y": 46
+        },
+        "badges": {
+          "x": 976,
+          "y": 31,
+          "align": "right"
+        },
+        "center": {
+          "x": 872,
+          "y": 66
+        }
       }
     },
     {
       "id": "6",
       "label": "6",
-      "x": 472,
-      "y": 152,
-      "w": 136,
-      "h": 88,
+      "x": 760,
+      "y": 132,
+      "w": 224,
+      "h": 84,
       "zone": "dx",
       "kind": "box",
       "anchors": {
-        "number": { "x": 482, "y": 174 },
-        "badges": { "x": 600, "y": 160, "align": "right" },
-        "center": { "x": 540, "y": 196 }
+        "number": {
+          "x": 770,
+          "y": 154
+        },
+        "badges": {
+          "x": 976,
+          "y": 139,
+          "align": "right"
+        },
+        "center": {
+          "x": 872,
+          "y": 174
+        }
       }
     },
     {
       "id": "7",
       "label": "7",
-      "x": 472,
-      "y": 240,
-      "w": 136,
-      "h": 88,
+      "x": 760,
+      "y": 216,
+      "w": 224,
+      "h": 84,
       "zone": "dx",
       "kind": "box",
       "anchors": {
-        "number": { "x": 482, "y": 262 },
-        "badges": { "x": 600, "y": 248, "align": "right" },
-        "center": { "x": 540, "y": 284 }
+        "number": {
+          "x": 770,
+          "y": 238
+        },
+        "badges": {
+          "x": 976,
+          "y": 223,
+          "align": "right"
+        },
+        "center": {
+          "x": 872,
+          "y": 258
+        }
       }
     },
     {
       "id": "8",
       "label": "8",
-      "x": 472,
-      "y": 328,
-      "w": 136,
-      "h": 88,
+      "x": 760,
+      "y": 300,
+      "w": 224,
+      "h": 84,
       "zone": "dx",
       "kind": "box",
       "anchors": {
-        "number": { "x": 482, "y": 350 },
-        "badges": { "x": 600, "y": 336, "align": "right" },
-        "center": { "x": 540, "y": 372 }
+        "number": {
+          "x": 770,
+          "y": 322
+        },
+        "badges": {
+          "x": 976,
+          "y": 307,
+          "align": "right"
+        },
+        "center": {
+          "x": 872,
+          "y": 342
+        }
       }
     },
     {
       "id": "9",
       "label": "9",
-      "x": 472,
-      "y": 416,
-      "w": 136,
-      "h": 88,
+      "x": 760,
+      "y": 384,
+      "w": 224,
+      "h": 84,
       "zone": "dx",
       "kind": "box",
       "anchors": {
-        "number": { "x": 482, "y": 438 },
-        "badges": { "x": 600, "y": 424, "align": "right" },
-        "center": { "x": 540, "y": 460 }
+        "number": {
+          "x": 770,
+          "y": 406
+        },
+        "badges": {
+          "x": 976,
+          "y": 391,
+          "align": "right"
+        },
+        "center": {
+          "x": 872,
+          "y": 426
+        }
       }
     },
     {
       "id": "13",
       "label": "13",
       "x": 32,
-      "y": 328,
-      "w": 136,
-      "h": 52,
+      "y": 300,
+      "w": 224,
+      "h": 68,
       "zone": "sx-open",
       "kind": "open_space",
       "anchors": {
-        "number": { "x": 42, "y": 359 },
-        "badges": { "x": 160, "y": 336, "align": "right" },
-        "center": { "x": 100, "y": 354 }
+        "number": {
+          "x": 42,
+          "y": 322
+        },
+        "badges": {
+          "x": 248,
+          "y": 307,
+          "align": "right"
+        },
+        "center": {
+          "x": 144,
+          "y": 334
+        }
       }
     },
     {
       "id": "12",
       "label": "12",
       "x": 32,
-      "y": 380,
-      "w": 136,
-      "h": 52,
+      "y": 368,
+      "w": 224,
+      "h": 68,
       "zone": "sx-open",
       "kind": "open_space",
       "anchors": {
-        "number": { "x": 42, "y": 411 },
-        "badges": { "x": 160, "y": 388, "align": "right" },
-        "center": { "x": 100, "y": 406 }
+        "number": {
+          "x": 42,
+          "y": 390
+        },
+        "badges": {
+          "x": 248,
+          "y": 375,
+          "align": "right"
+        },
+        "center": {
+          "x": 144,
+          "y": 402
+        }
       }
     },
     {
       "id": "11",
       "label": "11",
       "x": 32,
-      "y": 432,
-      "w": 136,
-      "h": 52,
+      "y": 436,
+      "w": 224,
+      "h": 68,
       "zone": "sx-open",
       "kind": "open_space",
       "anchors": {
-        "number": { "x": 42, "y": 463 },
-        "badges": { "x": 160, "y": 440, "align": "right" },
-        "center": { "x": 100, "y": 458 }
+        "number": {
+          "x": 42,
+          "y": 458
+        },
+        "badges": {
+          "x": 248,
+          "y": 443,
+          "align": "right"
+        },
+        "center": {
+          "x": 144,
+          "y": 470
+        }
       }
     },
     {
       "id": "10",
       "label": "10",
       "x": 32,
-      "y": 484,
-      "w": 136,
-      "h": 52,
+      "y": 504,
+      "w": 224,
+      "h": 68,
       "zone": "sx-open",
       "kind": "open_space",
       "anchors": {
-        "number": { "x": 42, "y": 515 },
-        "badges": { "x": 160, "y": 492, "align": "right" },
-        "center": { "x": 100, "y": 510 }
+        "number": {
+          "x": 42,
+          "y": 526
+        },
+        "badges": {
+          "x": 248,
+          "y": 511,
+          "align": "right"
+        },
+        "center": {
+          "x": 144,
+          "y": 538
+        }
       }
     },
     {
       "id": "14",
       "label": "14",
       "x": 32,
-      "y": 536,
-      "w": 136,
-      "h": 88,
+      "y": 572,
+      "w": 224,
+      "h": 84,
       "zone": "sx-basso",
       "kind": "box",
       "anchors": {
-        "number": { "x": 42, "y": 558 },
-        "badges": { "x": 160, "y": 544, "align": "right" },
-        "center": { "x": 100, "y": 580 }
+        "number": {
+          "x": 42,
+          "y": 594
+        },
+        "badges": {
+          "x": 248,
+          "y": 579,
+          "align": "right"
+        },
+        "center": {
+          "x": 144,
+          "y": 614
+        }
       }
     },
     {
       "id": "16",
       "label": "16",
       "x": 32,
-      "y": 624,
-      "w": 136,
-      "h": 88,
+      "y": 656,
+      "w": 224,
+      "h": 84,
       "zone": "sx-basso",
       "kind": "box",
       "anchors": {
-        "number": { "x": 42, "y": 646 },
-        "badges": { "x": 160, "y": 632, "align": "right" },
-        "center": { "x": 100, "y": 668 }
+        "number": {
+          "x": 42,
+          "y": 678
+        },
+        "badges": {
+          "x": 248,
+          "y": 663,
+          "align": "right"
+        },
+        "center": {
+          "x": 144,
+          "y": 698
+        }
       }
     },
     {
       "id": "18",
       "label": "18",
       "x": 32,
-      "y": 712,
-      "w": 136,
-      "h": 88,
+      "y": 740,
+      "w": 224,
+      "h": 84,
       "zone": "sx-basso",
       "kind": "box",
       "anchors": {
-        "number": { "x": 42, "y": 734 },
-        "badges": { "x": 160, "y": 720, "align": "right" },
-        "center": { "x": 100, "y": 756 }
+        "number": {
+          "x": 42,
+          "y": 762
+        },
+        "badges": {
+          "x": 248,
+          "y": 747,
+          "align": "right"
+        },
+        "center": {
+          "x": 144,
+          "y": 782
+        }
       }
     }
   ]

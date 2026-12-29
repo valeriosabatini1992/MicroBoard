@@ -5,7 +5,7 @@
 
 export type RecLine =
   | { kind: 'todo'; checked: boolean; text: string }
-  | { kind: 'scheduled'; dateLabel: string; isoDate: string; time?: string; text: string }
+  | { kind: 'scheduled'; checked?: boolean; dateLabel: string; isoDate: string; time?: string; text: string }
   | { kind: 'plain'; text: string };
 
 /** Converte GG/MM/AA o GG/MM/AAAA in YYYY-MM-DD per ordinamento cronologico */
@@ -24,7 +24,7 @@ export function isoToDmyShort(iso: string): string {
   return `${d}/${m}/${y.slice(-2)}`;
 }
 
-const SCHED_RE = /^(?:📅|@)\s*(\d{1,2}\/\d{1,2}\/\d{2,4})(?:\s+(\d{1,2}:\d{2}))?\s*[-–:]?\s*(.+)$/;
+const SCHED_RE = /^(?:([☑✓])\s*)?(?:📅|@)\s*(\d{1,2}\/\d{1,2}\/\d{2,4})(?:\s+(\d{1,2}:\d{2}))?\s*[-–:]?\s*(.+)$/;
 const TODO_RE = /^([☐☑]|\[[ xX]\])\s*(.+)$/;
 
 export function parseRecommendation(raw?: string): RecLine[] {
@@ -36,10 +36,11 @@ export function parseRecommendation(raw?: string): RecLine[] {
 
     const sm = trimmed.match(SCHED_RE);
     if (sm) {
-      const dateLabel = sm[1];
-      const time = sm[2] || undefined;
-      const text = sm[3].trim();
-      out.push({ kind: 'scheduled', dateLabel, isoDate: dmyToIso(dateLabel), time, text });
+      const checked = Boolean(sm[1]);
+      const dateLabel = sm[2];
+      const time = sm[3] || undefined;
+      const text = sm[4].trim();
+      out.push({ kind: 'scheduled', checked, dateLabel, isoDate: dmyToIso(dateLabel), time, text });
       continue;
     }
 
@@ -53,4 +54,52 @@ export function parseRecommendation(raw?: string): RecLine[] {
     out.push({ kind: 'plain', text: trimmed });
   }
   return out;
+}
+
+/**
+ * Inverte una voce spuntabile (☐ ↔ ☑ / [ ] ↔ [x]) nel testo grezzo della Recommendation SBAR
+ * senza perdere le altre righe.
+ */
+export function toggleTodoInRecommendation(raw: string, todoText: string): string {
+  const target = todoText.trim();
+  const lines = (raw || '').split('\n');
+  let toggled = false;
+  return lines
+    .map(line => {
+      if (toggled) return line;
+      const trimmed = line.trim();
+      const tm = trimmed.match(TODO_RE);
+      if (tm && tm[2].trim() === target) {
+        toggled = true;
+        const wasChecked = /^([☑]|\[[xX]\])/.test(tm[1]);
+        const leading = line.match(/^\s*/)?.[0] || '';
+        return `${leading}${wasChecked ? '☐' : '☑'} ${tm[2].trim()}`;
+      }
+      return line;
+    })
+    .join('\n');
+}
+
+/**
+ * Segna un evento schedulato (📅 GG/MM/AA ...) come eseguito (☑ 📅 ...) o lo riapre.
+ */
+export function toggleScheduledInRecommendation(raw: string, dateLabel: string, text: string): string {
+  const targetText = text.trim();
+  const lines = (raw || '').split('\n');
+  let toggled = false;
+  return lines
+    .map(line => {
+      if (toggled) return line;
+      const trimmed = line.trim();
+      const sm = trimmed.match(SCHED_RE);
+      if (sm && sm[2] === dateLabel && sm[4].trim() === targetText) {
+        toggled = true;
+        const wasChecked = Boolean(sm[1]);
+        const leading = line.match(/^\s*/)?.[0] || '';
+        const body = trimmed.replace(/^(?:[☑✓])\s*/, '');
+        return `${leading}${wasChecked ? body : `☑ ${body}`}`;
+      }
+      return line;
+    })
+    .join('\n');
 }

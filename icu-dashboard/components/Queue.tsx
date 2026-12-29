@@ -1,10 +1,11 @@
 'use client';
-import React, { useMemo, useState } from 'react';
-import { Clock, CheckCircle2, ArrowRight, ShieldAlert } from 'lucide-react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { Clock, CheckCircle2, ArrowRight } from 'lucide-react';
 import { useDashboard } from '@/lib/store';
 import { CatType, Patient, Sample } from '@/lib/types';
 import { fmtDMY, daysSince, isPendingCulture, isCommensal, suggest } from '@/lib/logic';
 import { isLisMicroBed, simulateLisMicro } from '@/lib/lisSim';
+import { loadLisCats, saveLisCat, subscribeLisCats } from '@/lib/lisCats';
 
 interface WardSample {
   sample: Sample;
@@ -14,8 +15,13 @@ interface WardSample {
 
 export const Queue = () => {
   const { db, setPid, confirmSample } = useDashboard();
-  // Stato locale per validazione clinica sui campioni LIS simulati (letti 1-3)
+  // Stato persistito in localStorage per validazione clinica sui campioni LIS simulati (letti 1-3)
   const [lisCats, setLisCats] = useState<Record<string, CatType>>({});
+
+  useEffect(() => {
+    setLisCats(loadLisCats());
+    return subscribeLisCats(setLisCats);
+  }, []);
 
   const allWardSamples = useMemo<WardSample[]>(() => {
     const out: WardSample[] = [];
@@ -48,7 +54,7 @@ export const Queue = () => {
 
   const handleValidate = (item: WardSample, cat: CatType) => {
     if (item.isLisSim) {
-      setLisCats(prev => ({ ...prev, [item.sample.id]: cat }));
+      setLisCats(saveLisCat(item.sample.id, cat));
     } else {
       confirmSample(item.sample.id, cat);
     }
@@ -70,7 +76,16 @@ export const Queue = () => {
 
         {toValidate.length > 0 ? (
           <div className="lab-scroll">
-            <table className="lab-table compact">
+            <table className="lab-table compact micro-aligned-table">
+              <colgroup>
+                <col className="mc-bed" />
+                <col className="mc-pt" />
+                <col className="mc-date" />
+                <col className="mc-site" />
+                <col className="mc-main" />
+                <col className="mc-action" />
+                <col className="mc-link" />
+              </colgroup>
               <thead>
                 <tr>
                   <th>Letto</th>
@@ -104,7 +119,7 @@ export const Queue = () => {
                             <span className="sp-pill pos">PCR: {s.resistanceGenes.join(', ')}</span>
                           )}
                           {s.mdro && <span className="badge mdro mini-tag">{s.mdro}</span>}
-                          {s.cfu && <span className="muted">10^{Math.round(Math.log10(s.cfu))} UFC</span>}
+                          {s.cfu && <span className="muted">10<sup>{Math.round(Math.log10(s.cfu))}</sup> UFC</span>}
                         </span>
                       </td>
                       <td>
@@ -169,7 +184,16 @@ export const Queue = () => {
 
         {inProgress.length > 0 ? (
           <div className="lab-scroll">
-            <table className="lab-table compact">
+            <table className="lab-table compact micro-aligned-table">
+              <colgroup>
+                <col className="mc-bed" />
+                <col className="mc-pt" />
+                <col className="mc-date" />
+                <col className="mc-site" />
+                <col className="mc-main" />
+                <col className="mc-action" />
+                <col className="mc-link" />
+              </colgroup>
               <thead>
                 <tr>
                   <th>Letto</th>
@@ -216,7 +240,7 @@ export const Queue = () => {
           </div>
         ) : (
           <div className="micro-empty-inline">
-            <ShieldAlert size={16} color="#64748b" />
+            <CheckCircle2 size={16} color="#16a34a" />
             <span>Nessun esame colturale in incubazione al momento.</span>
           </div>
         )}

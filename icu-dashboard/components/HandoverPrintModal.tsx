@@ -116,7 +116,7 @@ export const HandoverPrintModal = ({ open, onClose, shiftLabel }: Props) => {
         <div className="hp-head">
           <div>
             <h2 id="hp-modal-title">Stampa consegne (PDF A4)</h2>
-            <p className="muted">Seleziona i letti da includere nel foglio consegne ({shiftLabel}).</p>
+            <p className="muted">Turno: {shiftLabel}</p>
           </div>
           <button type="button" className="btn-icon" onClick={onClose} aria-label="Chiudi">
             <X size={16} />
@@ -193,7 +193,7 @@ export const HandoverPrintModal = ({ open, onClose, shiftLabel }: Props) => {
               disabled={selectedIds.length === 0}
               onClick={handleBuildPreview}
             >
-              <Printer size={13} /> Prepara PDF / Stampa
+              <Printer size={13} /> Anteprima PDF
             </button>
           </div>
         </div>

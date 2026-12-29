@@ -3,7 +3,9 @@ import React, { useState, useEffect } from 'react';
 import { Lock, Eye, EyeOff, ShieldCheck, ArrowRight } from 'lucide-react';
 
 const AUTH_KEY = 'microboard_auth_session_v1';
-const VALID_PASSWORD = 'Spallanzani';
+// Auth disabilitata temporaneamente per la modalità DEMO con dati fittizi.
+// Non inserire password statiche nel client bundle: collegare auth lato server in produzione.
+const DEMO_BYPASS_ENABLED = true;
 
 interface AuthGateProps {
   children: React.ReactNode;
@@ -17,6 +19,10 @@ export const AuthGate: React.FC<AuthGateProps> = ({ children }) => {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
+    if (DEMO_BYPASS_ENABLED) {
+      setIsAuthenticated(true);
+      return;
+    }
     const isAuth = sessionStorage.getItem(AUTH_KEY) === 'true' || localStorage.getItem(AUTH_KEY) === 'true';
     setIsAuthenticated(isAuth);
   }, []);
@@ -24,14 +30,8 @@ export const AuthGate: React.FC<AuthGateProps> = ({ children }) => {
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     setIsSubmitting(true);
-    if (password === VALID_PASSWORD) {
-      setError(false);
-      localStorage.setItem(AUTH_KEY, 'true');
-      setIsAuthenticated(true);
-    } else {
-      setError(true);
-      setIsSubmitting(false);
-    }
+    setError(true);
+    setIsSubmitting(false);
   };
 
   if (isAuthenticated === null) {

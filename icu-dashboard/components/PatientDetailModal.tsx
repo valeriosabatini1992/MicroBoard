@@ -1,7 +1,7 @@
 'use client';
 import React, { useEffect, useState } from 'react';
 import { useDashboard } from '@/lib/store';
-import { BEDS, fmt, fmtDMY, daysSince, isPendingCulture, todayISO, CLASSIC_DEVICES, ORGS, calculateSaps2Mortality, PCR_RESISTANCE_GENES, getMdroForGenes, COMMON_ALLERGIES, isCommensal } from '@/lib/logic';
+import { BEDS, compareBeds, fmt, fmtDMY, daysSince, icuDay, isPendingCulture, todayISO, CLASSIC_DEVICES, ORGS, calculateSaps2Mortality, PCR_RESISTANCE_GENES, getMdroForGenes, COMMON_ALLERGIES, isCommensal } from '@/lib/logic';
 import { CatType, Sample, AntibioticTherapy, PatientDevice } from '@/lib/types';
 import { Chip } from './DashboardComponents';
 import { Pencil, Trash2, Pill, History, Clock, RotateCcw, Calculator, Plus, FileDown, MoreHorizontal } from 'lucide-react';
@@ -15,10 +15,10 @@ import { PatientOverviewTab } from './PatientOverviewTab';
 import { isLisMicroBed, simulateLisMicro, simulateLabs, simulateEga, simulateInfectiousLab, simulateRadiology, flagOf, LAB_PANELS } from '@/lib/lisSim';
 
 const SHORT_CAT: Record<string, string> = {
-  sig: '🔴 Infezione',
-  col: '🟡 Col.',
-  con: '⚪ Contaminante',
-  pend: '⏳ In corso',
+  sig: 'Infezione',
+  col: 'Col.',
+  con: 'Contaminante',
+  pend: 'In corso',
 };
 
 export const PatientDetailModal = () => {
@@ -98,22 +98,50 @@ export const PatientDetailModal = () => {
   const [customDeviceName, setCustomDeviceName] = useState('');
   const [deviceDate, setDeviceDate] = useState(todayISO);
 
-  // Allergies State
+  // Allergies & Inline Safety Confirmations State
   const [isEditingAllergies, setIsEditingAllergies] = useState(false);
   const [allergyInput, setAllergyInput] = useState('');
+  const [confirmRemoveAllergy, setConfirmRemoveAllergy] = useState(false);
+  const [confirmStopIso, setConfirmStopIso] = useState(false);
+  const [confirmDeleteDevId, setConfirmDeleteDevId] = useState<string | null>(null);
 
-  // Close on Escape key
+  // Reset inline confirmations when switching patient
+  useEffect(() => {
+    setConfirmRemoveAllergy(false);
+    setConfirmStopIso(false);
+    setConfirmDeleteDevId(null);
+    setIsEditingAllergies(false);
+  }, [ui.pid]);
+
+  // Layered Escape + Alt+Arrow quick bed navigation
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && ui.pid) {
+      if (!ui.pid) return;
+      if (e.key === 'Escape') {
+        if (isEditingAllergies) { setIsEditingAllergies(false); return; }
+        if (moreMenuOpen) { setMoreMenuOpen(false); return; }
+        if (confirmRemoveAllergy) { setConfirmRemoveAllergy(false); return; }
+        if (confirmStopIso) { setConfirmStopIso(false); return; }
+        if (confirmDeleteDevId) { setConfirmDeleteDevId(null); return; }
         setPid(null);
         setConfirmFree(null);
         setConfirmDeletePatient(false);
+        return;
+      }
+      if (e.altKey && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {
+        e.preventDefault();
+        const ordered = [...db.patients].sort((a, b) => compareBeds(a.bed, b.bed));
+        const idx = ordered.findIndex(p => p.id === ui.pid);
+        if (idx === -1 || ordered.length < 2) return;
+        const nextIdx = e.key === 'ArrowRight'
+          ? (idx + 1) % ordered.length
+          : (idx - 1 + ordered.length) % ordered.length;
+        setPid(ordered[nextIdx].id);
       }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [ui.pid, setPid, setConfirmFree]);
+  }, [ui.pid, db.patients, isEditingAllergies, moreMenuOpen, confirmRemoveAllergy, confirmStopIso, confirmDeleteDevId, setPid, setConfirmFree]);
 
   if (!ui.pid) return null;
 
@@ -422,7 +450,7 @@ export const PatientDetailModal = () => {
                             detail: { patientId: currentPatient.id, age: currentPatient.age } 
                           }));
                         }}
-                        title="Calcola o assegna score di gravità SAPS II"
+                        title="Calcola SAPS II"
                       >
                         <Calculator size={11.5} style={{ marginRight: '3px' }} />
                         + SAPS II
@@ -452,18 +480,41 @@ export const PatientDetailModal = () => {
                           }}
                           title="Allergie note registrate. Clicca per modificare."
                         >
-                          <span>⚠️ Allergie: {currentPatient.allergies}</span>
-                          <button
-                            type="button"
-                            style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0, fontSize: '11px', color: '#b91c1c', marginLeft: '2px' }}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              updatePatient(currentPatient.id, { allergies: null });
-                            }}
-                            title="Rimuovi allergie"
-                          >
-                            ✕
-                          </button>
+                          <span>Allergie: {currentPatient.allergies}</span>
+                          {confirmRemoveAllergy ? (
+                            <span className="inline-confirm-chip" onClick={e => e.stopPropagation()}>
+                              <button
+                                type="button"
+                                className="inline-confirm-yes"
+                                onClick={() => {
+                                  updatePatient(currentPatient.id, { allergies: null });
+                                  setConfirmRemoveAllergy(false);
+                                }}
+                              >
+                                Rimuovi
+                              </button>
+                              <button
+                                type="button"
+                                className="inline-confirm-no"
+                                onClick={() => setConfirmRemoveAllergy(false)}
+                              >
+                                Annulla
+                              </button>
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0, fontSize: '11px', color: '#b91c1c', marginLeft: '2px' }}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setConfirmRemoveAllergy(true);
+                              }}
+                              title="Rimuovi allergie"
+                              aria-label="Rimuovi allergie"
+                            >
+                              ✕
+                            </button>
+                          )}
                         </div>
                       ) : currentPatient.allergies?.toLowerCase() === 'nessuna' ? (
                         <div
@@ -483,9 +534,9 @@ export const PatientDetailModal = () => {
                             setAllergyInput(currentPatient.allergies || '');
                             setIsEditingAllergies(true);
                           }}
-                          title="Nessuna allergia nota registrata. Clicca per modificare."
+                          title="Modifica allergie"
                         >
-                          <span>🛡️ Nessuna allergia nota</span>
+                          <span>Nessuna allergia nota</span>
                         </div>
                       ) : (
                         <button
@@ -496,7 +547,7 @@ export const PatientDetailModal = () => {
                             setAllergyInput('');
                             setIsEditingAllergies(true);
                           }}
-                          title="Registra allergie a farmaci o alimenti"
+                          title="Aggiungi allergie"
                         >
                           + Allergia
                         </button>
@@ -717,7 +768,7 @@ export const PatientDetailModal = () => {
                             className="p-more-item danger"
                             onClick={() => setConfirmDeletePatient(true)}
                           >
-                            <Trash2 size={13} /> Elimina / Libera letto
+                            <Trash2 size={13} /> Libera letto
                           </button>
                         )}
                       </div>
@@ -744,14 +795,45 @@ export const PatientDetailModal = () => {
 
                 <div className="p-summary-tags">
                   {needsIso && (
-                    <span className="mini-badge-alert" onClick={() => startIsolation(currentPatient.id, 'Contatto')}>
-                      ⚠️ MDRO senza isolamento!
-                    </span>
+                    <button
+                      type="button"
+                      className="mini-badge-alert"
+                      onClick={() => startIsolation(currentPatient.id, 'Contatto')}
+                    >
+                      MDRO senza isolamento
+                    </button>
                   )}
                   {currentPatient.iso ? (
-                    <span className="mini-badge-iso" title={currentPatient.iso.reason}>
-                      🛡️ Isolam. {currentPatient.iso.type.toLowerCase()} (gg {daysSince(currentPatient.iso.since) + 1})
-                      <button type="button" className="btn-iso-revoke" onClick={() => stopIsolation(currentPatient.id)}>✕</button>
+                    <span className={`mini-badge-iso iso-${currentPatient.iso.type.toLowerCase()}`} title={currentPatient.iso.reason}>
+                      Isol. {currentPatient.iso.type.toLowerCase()} (G{icuDay(currentPatient.iso.since)})
+                      {confirmStopIso ? (
+                        <span className="inline-confirm-chip">
+                          <button
+                            type="button"
+                            className="inline-confirm-yes"
+                            onClick={() => { stopIsolation(currentPatient.id); setConfirmStopIso(false); }}
+                          >
+                            Revoca
+                          </button>
+                          <button
+                            type="button"
+                            className="inline-confirm-no"
+                            onClick={() => setConfirmStopIso(false)}
+                          >
+                            No
+                          </button>
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          className="btn-iso-revoke"
+                          onClick={() => setConfirmStopIso(true)}
+                          title="Revoca isolamento"
+                          aria-label="Revoca isolamento"
+                        >
+                          ✕
+                        </button>
+                      )}
                     </span>
                   ) : (
                     <div className="desktop-only" style={{ display: 'inline-flex', gap: '4px', alignItems: 'center' }}>
@@ -769,7 +851,7 @@ export const PatientDetailModal = () => {
                 <div className="p-devices-left">
                   <span className="p-devices-title">Device in situ:</span>
                   {patientDevices.length === 0 ? (
-                    <span className="muted p-devices-empty">Nessun dispositivo registrato</span>
+                    <span className="muted p-devices-empty">Nessuno</span>
                   ) : (
                     <div className="p-devices-chips">
                       {patientDevices.map(d => (
@@ -780,16 +862,35 @@ export const PatientDetailModal = () => {
                         >
                           <span className="device-type">{d.type}</span>
                           <span className="device-date">{fmtShortDate(d.insertionDate)}</span>
-                          <span className="device-days">(gg {daysSince(d.insertionDate) + 1})</span>
-                          <button
-                            type="button"
-                            className="btn-dev-del"
-                            onClick={() => deleteDevice(d.id)}
-                            title={`Rimuovi dispositivo ${d.type}`}
-                            aria-label={`Rimuovi dispositivo ${d.type}`}
-                          >
-                            ×
-                          </button>
+                          <span className="device-days">(G{icuDay(d.insertionDate)})</span>
+                          {confirmDeleteDevId === d.id ? (
+                            <span className="inline-confirm-chip">
+                              <button
+                                type="button"
+                                className="inline-confirm-yes"
+                                onClick={() => { deleteDevice(d.id); setConfirmDeleteDevId(null); }}
+                              >
+                                OK
+                              </button>
+                              <button
+                                type="button"
+                                className="inline-confirm-no"
+                                onClick={() => setConfirmDeleteDevId(null)}
+                              >
+                                No
+                              </button>
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              className="btn-dev-del"
+                              onClick={() => setConfirmDeleteDevId(d.id)}
+                              title={`Rimuovi dispositivo ${d.type}`}
+                              aria-label={`Rimuovi dispositivo ${d.type}`}
+                            >
+                              ×
+                            </button>
+                          )}
                         </span>
                       ))}
                     </div>

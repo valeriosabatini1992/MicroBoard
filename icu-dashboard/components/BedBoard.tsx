@@ -16,9 +16,10 @@ import {
 } from 'lucide-react';
 import { useDashboard } from '@/lib/store';
 import { Patient, HandoverSbar } from '@/lib/types';
-import { BEDS, daysSince, todayISO } from '@/lib/logic';
+import { compareBeds, daysSince, icuDay, todayISO } from '@/lib/logic';
+import wardLayout from '@/lib/ward-layout.json';
 import { simulateEga, simulateLabs, getDemoNarrative, isLisMicroBed, simulateLisMicro } from '@/lib/lisSim';
-import { parseRecommendation, RecLine } from '@/lib/recParser';
+import { parseRecommendation, RecLine, toggleTodoInRecommendation, toggleScheduledInRecommendation } from '@/lib/recParser';
 
 interface BedSummary {
   patient: Patient;
@@ -45,7 +46,7 @@ const SEV_LABEL: Record<NonNullable<HandoverSbar['severity']>, string> = {
 };
 
 const WARD_NOTES_PLACEHOLDER =
-  'Dimissioni previste, ingressi attesi, pazienti nei reparti attenzionati...';
+  'Dimissioni, ingressi previsti, pazienti da seguire...';
 
 const MED_ACRONYMS = /\b(vap|hiv|tbc|dcp|kpc|cre|mrsa|vre|esbl|hsv-1|hsv|ards|ecmo|crrt|iot|trk|cvc|picc|bal|tc|rx|rm|ega|ti|ps)\b/gi;
 
@@ -69,7 +70,7 @@ function normalizeDx(raw: string): string {
 }
 
 export const BedBoard = () => {
-  const { db, ui, setPid, setWardNotes } = useDashboard();
+  const { db, ui, setPid, setWardNotes, updatePatient } = useDashboard();
   const [todoTab, setTodoTab] = useState<'all' | 'scheduled' | 'todo'>('all');
   const [editingNotes, setEditingNotes] = useState(false);
   const [notesDraft, setNotesDraft] = useState(db.wardNotes || '');
@@ -79,7 +80,7 @@ export const BedBoard = () => {
   }, [db.wardNotes]);
 
   const occupiedSummaries = useMemo<BedSummary[]>(() => {
-    const occupied = [...db.patients].sort((a, b) => Number(a.bed) - Number(b.bed));
+    const occupied = [...db.patients].sort((a, b) => compareBeds(a.bed, b.bed));
     return occupied.map(p => {
       const abx = (db.antibiotics || []).filter(a => a.pid === p.id);
       const activeAbx = abx
@@ -149,7 +150,7 @@ export const BedBoard = () => {
 
       return {
         patient: p,
-        los: daysSince(p.admitted),
+        los: icuDay(p.admitted),
         severity,
         situation,
         recLines,
@@ -168,8 +169,11 @@ export const BedBoard = () => {
   }, [db.patients, db.samples, db.antibiotics]);
 
   const freeBeds = useMemo(() => {
-    const used = new Set(db.patients.map(p => Number(p.bed)));
-    return Array.from({ length: BEDS }, (_, i) => i + 1).filter(n => !used.has(n));
+    const used = new Set(db.patients.map(p => String(p.bed)));
+    return wardLayout.beds
+      .map(b => b.id)
+      .filter(id => !used.has(id))
+      .sort(compareBeds);
   }, [db.patients]);
 
   // Box 2: Eventi schedulati (Agenda TI) + To-do del turno (☐)
@@ -177,7 +181,7 @@ export const BedBoard = () => {
     const out: { patient: Patient; dateLabel: string; isoDate: string; time?: string; text: string }[] = [];
     for (const s of occupiedSummaries) {
       for (const r of s.recLines) {
-        if (r.kind === 'scheduled') {
+        if (r.kind === 'scheduled' && !r.checked) {
           out.push({ patient: s.patient, dateLabel: r.dateLabel, isoDate: r.isoDate, time: r.time, text: r.text });
         }
       }
@@ -217,10 +221,40 @@ export const BedBoard = () => {
     setEditingNotes(false);
   };
 
+  const handleToggleTodo = (e: React.MouseEvent, patient: Patient, text: string) => {
+    e.stopPropagation();
+    const abx = (db.antibiotics || []).filter(a => a.pid === patient.id);
+    const demo = getDemoNarrative(patient, abx);
+    const baseSbar = patient.sbar || demo?.sbar || { situation: '', background: '', assessment: '', recommendation: '' };
+    const nextRec = toggleTodoInRecommendation(baseSbar.recommendation || '', text);
+    updatePatient(patient.id, {
+      sbar: {
+        ...baseSbar,
+        recommendation: nextRec,
+        updatedAt: new Date().toISOString().slice(0, 16).replace('T', ' '),
+      },
+    });
+  };
+
+  const handleToggleScheduled = (e: React.MouseEvent, patient: Patient, dateLabel: string, text: string) => {
+    e.stopPropagation();
+    const abx = (db.antibiotics || []).filter(a => a.pid === patient.id);
+    const demo = getDemoNarrative(patient, abx);
+    const baseSbar = patient.sbar || demo?.sbar || { situation: '', background: '', assessment: '', recommendation: '' };
+    const nextRec = toggleScheduledInRecommendation(baseSbar.recommendation || '', dateLabel, text);
+    updatePatient(patient.id, {
+      sbar: {
+        ...baseSbar,
+        recommendation: nextRec,
+        updatedAt: new Date().toISOString().slice(0, 16).replace('T', ' '),
+      },
+    });
+  };
+
   return (
     <div className="icu-dash">
       {/* FASCIA SUPERIORE: 3 pannelli operativi */}
-      <section className="dash-radar-grid" aria-label="Cruscotto operativo del turno">
+      <section className="dash-radar-grid" aria-label="Riepilogo turno">
         {/* Pannello 1: Note di reparto & Movimenti */}
         <div className="radar-box">
           <div className="radar-head">
@@ -279,24 +313,45 @@ export const BedBoard = () => {
           <div className="radar-list">
             {(todoTab === 'all' || todoTab === 'scheduled') &&
               scheduledAll.map((ev, i) => (
-                <button key={`sc-${i}`} type="button" className="radar-row" onClick={() => setPid(ev.patient.id)}>
-                  <span className="radar-bed">L{ev.patient.bed}</span>
-                  <span className={`sbar-sched-pill ${ev.isoDate === todayISO ? 'today' : ''}`}>
-                    <Calendar size={9} /> {ev.dateLabel.slice(0, 5)}{ev.time ? ` ${ev.time}` : ''}
-                  </span>
-                  <span className="radar-txt">{ev.text}</span>
-                </button>
+                <div key={`sc-${i}`} className="radar-row radar-row-todo">
+                  <button
+                    type="button"
+                    className="radar-chk-btn"
+                    title="Segna evento come eseguito"
+                    aria-label={`Segna eseguito: ${ev.text}`}
+                    onClick={e => handleToggleScheduled(e, ev.patient, ev.dateLabel, ev.text)}
+                  >
+                    ☐
+                  </button>
+                  <button type="button" className="radar-todo-open" onClick={() => setPid(ev.patient.id)}>
+                    <span className="radar-bed">L{ev.patient.bed}</span>
+                    <span className={`sbar-sched-pill ${ev.isoDate === todayISO ? 'today' : ''}`}>
+                      <Calendar size={9} /> {ev.dateLabel.slice(0, 5)}{ev.time ? ` ${ev.time}` : ''}
+                    </span>
+                    <span className="radar-txt">{ev.text}</span>
+                  </button>
+                </div>
               ))}
             {(todoTab === 'all' || todoTab === 'todo') &&
               todosAll.map((td, i) => (
-                <button key={`td-${i}`} type="button" className="radar-row" onClick={() => setPid(td.patient.id)}>
-                  <span className="radar-bed">L{td.patient.bed}</span>
-                  <span className="radar-box-chk">☐</span>
-                  <span className="radar-txt">{td.text}</span>
-                </button>
+                <div key={`td-${i}`} className="radar-row radar-row-todo">
+                  <button
+                    type="button"
+                    className="radar-chk-btn"
+                    title="Segna come completato"
+                    aria-label={`Segna completato: ${td.text}`}
+                    onClick={e => handleToggleTodo(e, td.patient, td.text)}
+                  >
+                    ☐
+                  </button>
+                  <button type="button" className="radar-todo-open" onClick={() => setPid(td.patient.id)}>
+                    <span className="radar-bed">L{td.patient.bed}</span>
+                    <span className="radar-txt">{td.text}</span>
+                  </button>
+                </div>
               ))}
             {scheduledAll.length === 0 && todosAll.length === 0 && (
-              <div className="radar-empty">Nessun to-do o evento schedulato nelle SBAR.</div>
+              <div className="radar-empty">Nessuna attività o appuntamento.</div>
             )}
           </div>
         </div>
@@ -305,7 +360,7 @@ export const BedBoard = () => {
         <div className="radar-box">
           <div className="radar-head">
             <span className="radar-title"><AlertTriangle size={13} color="#be123c" /> Alert critici & Micro 24h</span>
-            <span className="muted" style={{ fontSize: '11px' }}>{criticalBeds.length + microNews24h.length} segnali</span>
+            <span className="muted" style={{ fontSize: '11px' }}>{criticalBeds.length + microNews24h.length} avvisi</span>
           </div>
           <div className="radar-list">
             {criticalBeds.map(s => (
@@ -328,7 +383,7 @@ export const BedBoard = () => {
               </button>
             ))}
             {criticalBeds.length === 0 && microNews24h.length === 0 && (
-              <div className="radar-empty">Nessun valore critico o nuova positività nelle ultime 24h.</div>
+              <div className="radar-empty">Nessun allarme o nuovo positivo (24h).</div>
             )}
           </div>
         </div>
@@ -339,7 +394,22 @@ export const BedBoard = () => {
         {occupiedSummaries.map(s => {
           const p = s.patient;
 
-          return (
+          const handleToggleScheduled = (e: React.MouseEvent, patient: Patient, dateLabel: string, text: string) => {
+    e.stopPropagation();
+    const abx = (db.antibiotics || []).filter(a => a.pid === patient.id);
+    const demo = getDemoNarrative(patient, abx);
+    const baseSbar = patient.sbar || demo?.sbar || { situation: '', background: '', assessment: '', recommendation: '' };
+    const nextRec = toggleScheduledInRecommendation(baseSbar.recommendation || '', dateLabel, text);
+    updatePatient(patient.id, {
+      sbar: {
+        ...baseSbar,
+        recommendation: nextRec,
+        updatedAt: new Date().toISOString().slice(0, 16).replace('T', ' '),
+      },
+    });
+  };
+
+  return (
             <button
               key={p.id}
               type="button"
@@ -375,7 +445,9 @@ export const BedBoard = () => {
                       <span className="loud-pill crit"><AlertTriangle size={9} /> All: {p.allergies}</span>
                     )}
                     {p.iso && p.iso.type.toLowerCase() !== 'standard' && (
-                      <span className="loud-pill iso"><ShieldAlert size={9} /> Isol. {p.iso.type.toLowerCase()}</span>
+                      <span className={`loud-pill iso iso-${p.iso.type.toLowerCase()}`}>
+                        <ShieldAlert size={9} /> Isol. {p.iso.type.toLowerCase()}
+                      </span>
                     )}
                   </div>
                 )}
@@ -420,7 +492,10 @@ export const BedBoard = () => {
                       {s.activeAbx.map((a, idx) => (
                         <React.Fragment key={a.id}>
                           {idx > 0 && ' · '}
-                          {a.drug} <em className="dc-abx-day">G{a.days}</em>
+                          {a.drug}{' '}
+                          <em className={`dc-abx-day ${a.days > 7 ? 'abx-long' : ''}`} title={a.days > 7 ? 'Terapia antibiotica > 7 giorni: valutare durata' : undefined}>
+                            G{a.days}{a.days > 7 ? ' !' : ''}
+                          </em>
                         </React.Fragment>
                       ))}
                     </span>
@@ -444,7 +519,10 @@ export const BedBoard = () => {
                 key={n}
                 type="button"
                 className="dash-free-btn"
-                onClick={() => document.dispatchEvent(new CustomEvent('open-admit-modal', { detail: { bed: n } }))}
+                onClick={() => {
+                  const num = Number(n);
+                  document.dispatchEvent(new CustomEvent('open-admit-modal', { detail: { bed: Number.isNaN(num) ? n : num } }));
+                }}
               >
                 <Plus size={11} /> Letto {n}
               </button>
